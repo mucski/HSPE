@@ -4,7 +4,7 @@ using UnityEngine;
 namespace HSPE
 {
     /// <summary>
-    /// Lets other plugins (HSRig's face controls) drive the Face window's state: its drag points and mouth openness.
+    /// Lets other plugins drive the Face window's state: its drag points and mouth openness.
     /// Values go through the same FaceSession as the window, so saving, presets, the window's diagram and the
     /// Timeline face track all see them. c = the character's guideObject.transformTarget (where PoseController is).
     /// </summary>

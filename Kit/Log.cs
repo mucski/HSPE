@@ -3,10 +3,8 @@ using System.IO;
 
 namespace HSPE.Kit
 {
-    // Consolidated logging: every plugin in this project writes into ONE shared file
-    // instead of its own <PluginName>.debug.log littering the game root - and does NOT
-    // write at all unless the opt-in marker file exists, so a fresh install (or anyone a
-    // plugin gets shared with) has zero log clutter until they explicitly ask for it.
+    // Writes to the shared log file Plugins/Logs/HSPlugins.debug.log, and only when
+    // Plugins/Logs/enabled.txt exists. Create that file to turn logging on.
     // (Debug.Log from HSPE doesn't reach output_log.txt on this setup - use this.)
     internal static class Log
     {
