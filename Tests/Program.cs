@@ -201,6 +201,18 @@ internal static class Program
         Check(male[1] == "k00_defo_op", "male mouth: nothing stripped");
         string[] one = FaceRecipes.Keys(new[] { "bs04_sita.k00_defo" });
         Check(one[0] == "k00_defo", "single-name group");
+
+        // stock heads 01 / 03 / 04 (cf_head_00.unity3d): a stray 57th teeth shape and a tongue backup shape
+        string[] teeth57 = FaceRecipes.Keys(new[] { "bs06_ha.k00_def_cl_ha", "bs06_ha.k00_def_op_ha", "bs06_ha.k01_yoyokobi_op_ha", "bs06_ha.k39_fukure_ha", "bs06_ha.k56_name_b_ha", "bs06_ha.キー 57" });
+        Check(teeth57[1] == "k00_def_op" && teeth57[3] == "k39_fukure", "teeth with a stray shape: _ha still stripped");
+        Check(teeth57[5] == "キー 57", "stray shape keeps its name");
+        string[] tongue57 = FaceRecipes.Keys(new[] { "bs07_sita.k00_def_cl_sita", "bs07_sita.k00_def_op_sita", "bs07_sita.k07_egao_op_sita", "bs07_sita.k39_fukure_sita", "bs07_sita.k39_fukure_sita_bak" });
+        Check(tongue57[1] == "k00_def_op" && tongue57[3] == "k39_fukure", "tongue with a backup shape: _sita still stripped");
+        Check(tongue57[4] == "k39_fukure_sita_bak", "backup shape keeps its name");
+        string[] openOnly = FaceRecipes.Keys(new[] { "x.k00_def_op", "x.k07_egao_op", "x.k11_odoroki_op" });
+        Check(openOnly[0] == "k00_def_op", "only-open group: _op is part of the key, never stripped");
+        string[] mostlyOpen = FaceRecipes.Keys(new[] { "x.k00_def_op", "x.k07_egao_op", "x.k11_odoroki_op", "x.k39_fukure" });
+        Check(mostlyOpen[0] == "k00_def_op", "mostly-open group: _op kept");
     }
 
     private static bool Near(float a, float b) { return Math.Abs(a - b) < 0.0001f; }

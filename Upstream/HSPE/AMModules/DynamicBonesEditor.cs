@@ -1241,6 +1241,9 @@ namespace HSPE.AMModules
 		#region Timeline Compatibility
 		internal static class TimelineCompatibility
 		{
+			/// <summary>Addition (Timeline baking): the DB Enabled track parameter for a dynamic bone.</summary>
+			internal static object EnabledParameter(DynamicBonesEditor editor, DynamicBone db) => new Parameter(editor, db);
+
 			private class Parameter
 			{
 				public readonly DynamicBonesEditor editor;

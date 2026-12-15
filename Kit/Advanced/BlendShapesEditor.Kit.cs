@@ -159,6 +159,91 @@ namespace HSPE.AMModules
 
         internal bool kitIsFemale { get { return _target.isFemale; } }
 
+        /// <summary>
+        /// The game's face controller of this character (null for items). Its pattern tables say which teeth /
+        /// tongue / lashes / tears shapes the game moves with each head shape, on any head.
+        /// </summary>
+        internal FaceBlendShape kitFaceBlendShape
+        {
+            get
+            {
+                if (_target.type != GenericOCITarget.Type.Character || _target.ociChar == null || _target.ociChar.charBody == null)
+                    return null;
+                return _target.ociChar.charBody.fbsCtrl;
+            }
+        }
+
+        // ---------------------------------------------------------------- which editor writes after a face
+
+        private static readonly Dictionary<FaceBlendShape, int> _kitAdoptRetry = new Dictionary<FaceBlendShape, int>();
+        private static readonly List<FaceBlendShape> _kitScratchFbs = new List<FaceBlendShape>();
+        private static readonly List<SkinnedMeshRenderer> _kitScratchR = new List<SkinnedMeshRenderer>();
+
+        /// <summary>
+        /// The editor that re-applies HSPE's blend shapes after this face's LateUpdate. Joan's code registered a face
+        /// only in Init, so a head loaded later (Character Maker in Studio, a replace whose head arrived a frame
+        /// late) had no editor: every HSPE blend shape - and the whole Face window - stopped showing until the scene
+        /// was reloaded. An unknown face is adopted by the PoseController above it (looked up at most twice a second).
+        /// </summary>
+        internal static BlendShapesEditor KitEditorFor(FaceBlendShape fbs)
+        {
+            BlendShapesEditor editor;
+            if (_instanceByFaceBlendShape.TryGetValue(fbs, out editor) && editor != null && editor._parent != null)
+                return editor;
+            int next;
+            if (_kitAdoptRetry.TryGetValue(fbs, out next) && Time.frameCount < next)
+                return null;
+            PoseController pc = fbs.GetComponentInParent<PoseController>();
+            editor = pc != null ? pc._blendShapesEditor : null;
+            FaceBlendShape own = editor != null ? editor.kitFaceBlendShape : null;
+            if (editor == null || editor._target.type != GenericOCITarget.Type.Character || (own != null && own != fbs))
+            {
+                if (_kitAdoptRetry.Count > 64)
+                    KitPruneRetry();
+                _kitAdoptRetry[fbs] = Time.frameCount + 30;
+                if (_instanceByFaceBlendShape.ContainsKey(fbs))
+                    _instanceByFaceBlendShape.Remove(fbs); // its editor is gone
+                return null;
+            }
+            _instanceByFaceBlendShape[fbs] = editor;
+            _kitAdoptRetry.Remove(fbs);
+            editor.KitDropDestroyed();
+            return editor;
+        }
+
+        private static void KitPruneRetry()
+        {
+            _kitScratchFbs.Clear();
+            foreach (KeyValuePair<FaceBlendShape, int> p in _kitAdoptRetry)
+                if (p.Key == null)
+                    _kitScratchFbs.Add(p.Key);
+            foreach (FaceBlendShape f in _kitScratchFbs)
+                _kitAdoptRetry.Remove(f);
+        }
+
+        /// <summary>
+        /// Renderers destroyed under HSPE's held weights (a head swapped without OnCharacterReplaced): their entries
+        /// move to the by-path list Joan's LateUpdate re-attaches from, instead of logging every frame.
+        /// </summary>
+        internal void KitDropDestroyed()
+        {
+            _kitScratchR.Clear();
+            foreach (KeyValuePair<SkinnedMeshRenderer, SkinnedMeshRendererData> p in _dirtySkinnedMeshRenderers)
+                if (p.Key == null)
+                    _kitScratchR.Add(p.Key);
+            foreach (SkinnedMeshRenderer r in _kitScratchR)
+            {
+                SkinnedMeshRendererData data = _dirtySkinnedMeshRenderers[r];
+                _dirtySkinnedMeshRenderers.Remove(r);
+                if (data != null && data.path != null && _headlessDirtySkinnedMeshRenderers.ContainsKey(data.path) == false)
+                {
+                    _headlessDirtySkinnedMeshRenderers.Add(data.path, data);
+                    _headlessReconstructionTimeout = 5;
+                }
+            }
+            _skinnedMeshRenderers.RemoveAll(r => r == null);
+        }
+
         internal void KitFaceSetWeight(SkinnedMeshRenderer r, int index, float weight) { SetBlendShapeWeight(r, index, weight); }
 
         /// <summary>One shape back to its original weight, this mesh only.</summary>
@@ -187,6 +272,25 @@ namespace HSPE.AMModules
         }
 
         internal void KitRefresh() { RefreshSkinnedMeshRendererList(); }
+
+        // The list used to be refreshed only on a card / outfit / head load, so a
+        // single clothing piece changed in place (CharaMakerNeo, the HR body top) stayed invisible until "Refresh the mesh list". The page
+        // asks this once a second while it is shown: a different set of skinned meshes under the object -> refresh.
+        private int _kitMeshSig;
+        internal bool KitSyncIfChanged()
+        {
+            int sig = 17;
+            foreach (SkinnedMeshRenderer r in _parent.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                sig = sig * 31 + r.GetInstanceID();
+            if (sig == _kitMeshSig)
+                return false;
+            bool first = _kitMeshSig == 0;
+            _kitMeshSig = sig;
+            if (first)
+                return false;
+            RefreshSkinnedMeshRendererList();
+            return true;
+        }
         internal void KitResetAll() { ResetAll(); }
 
         // Joan's blend-shape presets (his files in Plugins\HSPE\BlendShapesPresets, whole-module save / load)

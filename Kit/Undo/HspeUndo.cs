@@ -17,15 +17,16 @@ namespace HSPE.Kit.Undo
     /// in the viewport while the Advanced window is open) ends when the mouse is up and nothing happened for a moment;
     /// then the HSPE state of the selected objects (PoseController.SaveXml, the scene format) is compared with the
     /// state from before, and a change becomes one step. The before-state is taken when the pointer comes over an HSPE
-    /// window (and refreshed while it rests there), so it does not matter whether Unity's EventSystem handled the
-    /// press before or after this Tick.
+    /// window, so it does not matter whether Unity's EventSystem handled the press before or after this Tick. It is
+    /// taken again only when something can have changed it: the end of each gesture, our own undo / redo, paste and
+    /// presets (Refresh), a selection change while the pointer is over the window, a viewport press. Serialising a
+    /// character is expensive (all bones, dynamic bones, colliders, blend shapes), so it is never done on a timer.
     /// Not recorded (only the before-states are refreshed): small-window drags (StopDrag pushes Joan's own step), Face
     /// window gestures (own undo), Timeline playback.
     /// </summary>
     internal static class HspeUndo
     {
         private const float QuietTime = 0.4f;      // wheel / typing gestures end this long after the last tick / key
-        private const float BaselineMaxAge = 2f;   // a resting pointer refreshes the before-states this often
 
         private sealed class Baseline
         {
@@ -44,6 +45,8 @@ namespace HSPE.Kit.Undo
         private static bool _viewport;        // the gesture started in the 3D view (before-state taken at the press)
         private static float _lastTick;       // last wheel tick / key press of the running gesture
         private static bool _hovering;
+        private static TreeNodeObject _hoverSelectNode; // Studio selection when the before-states were last taken while hovering
+        private static PoseController _hoverTarget;
         private static bool _popupOwned;      // the open kit popup (menu, dropdown) was opened from an HSPE window
 
         /// <summary>True while one of our own commands restores a state (its LoadXml must not look like an edit).</summary>
@@ -74,6 +77,7 @@ namespace HSPE.Kit.Undo
             _baselines.Clear();
             _watched.Clear();
             _active = false;
+            _hovering = false; // a pointer still resting on the window takes fresh before-states next frame
         }
 
         /// <summary>Somebody else changed these objects on purpose (paste undo toast...): take their state as the new before.</summary>
@@ -136,8 +140,13 @@ namespace HSPE.Kit.Undo
 
             // before-states: taken when the pointer comes over an HSPE window, refreshed while it rests there
             bool hovering = Contains(advanced, mouse) || Contains(small, mouse) || (imguiAdvanced && ImguiContains(main, mouse)) || (_popupOwned && popupOpen);
-            if (_active == false && hovering && (_hovering == false || BaselinesOlderThan(BaselineMaxAge)))
+            TreeNodeObject selectNode = Studio.Studio.Instance.treeNodeCtrl.selectNode;
+            if (_active == false && hovering && (_hovering == false || selectNode != _hoverSelectNode || main._poseTarget != _hoverTarget))
+            {
                 TakeBaselines(main);
+                _hoverSelectNode = selectNode;
+                _hoverTarget = main._poseTarget;
+            }
             _hovering = hovering;
 
             bool pressed = FakeInput.Active ? FakeInput.Pressed : Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1) || Input.GetMouseButtonDown(2);
@@ -182,7 +191,7 @@ namespace HSPE.Kit.Undo
             {
                 Baseline b;
                 // viewport gizmo drags change values only after the press frame: a fresh before-state is exact there
-                if (viewport || _baselines.TryGetValue(c, out b) == false || Time.unscaledTime - b.Time > BaselineMaxAge + 0.5f)
+                if (viewport || _baselines.TryGetValue(c, out b) == false)
                     TakeBaseline(c);
             }
             if (FakeInput.Active)
@@ -246,14 +255,6 @@ namespace HSPE.Kit.Undo
                 TakeBaseline(c);
             if (main._poseTarget != null)
                 TakeBaseline(main._poseTarget);
-        }
-
-        private static bool BaselinesOlderThan(float age)
-        {
-            foreach (KeyValuePair<PoseController, Baseline> p in _baselines)
-                if (Time.unscaledTime - p.Value.Time > age)
-                    return true;
-            return _baselines.Count == 0;
         }
 
         private static void Push(StateCommand command)

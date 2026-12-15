@@ -50,11 +50,47 @@ namespace HSPE.Kit.Face
 
         public bool Valid { get { return Target != null && Rig != null && Rig.Valid; } }
 
-        /// <summary>Mix the input and write it (or hand everything back when the input is neutral).</summary>
+        /// <summary>
+        /// Mix the input and write it (or hand everything back when the input is neutral). An error no longer
+        /// leaves the face dead until a scene reload - it is logged, the rig is rebuilt and the write tried once more.
+        /// </summary>
         public void Apply()
         {
+            try
+            {
+                ApplyOnce();
+                _warned = false;
+            }
+            catch (System.Exception e)
+            {
+                // a Timeline face track applies every frame: warn once per failure run, not every frame
+                if (_warned == false)
+                    UnityEngine.Debug.LogWarning("[HSPE] Face window: write failed on " + (Target != null ? Target.name : "?") + ", rebinding: " + e);
+                try
+                {
+                    Applier.Prune();
+                    Rebind();
+                    ApplyOnce();
+                    _warned = false;
+                }
+                catch (System.Exception e2)
+                {
+                    if (_warned == false)
+                        UnityEngine.Debug.LogWarning("[HSPE] Face window: write failed again: " + e2);
+                    _warned = true;
+                }
+            }
+        }
+
+        private bool _warned;
+
+        private void ApplyOnce()
+        {
             if (Valid == false)
+            {
+                Applier.Prune();
                 Rebind();
+            }
             if (Input.IsNeutral)
             {
                 Applier.Release(Rig);

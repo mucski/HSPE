@@ -33,6 +33,8 @@ namespace HSPE.Kit.Advanced
 
         private RectTransform _root;
         private BoneTree _tree;
+        private float _nextHierCheck;
+        private int _hierCount;
         private FavouritesPanel _favourites;
         private BonesEditor _bones;
         private KitButton _changedChip, _gizmosChip;
@@ -215,6 +217,17 @@ namespace HSPE.Kit.Advanced
             Paint(_changedChip, _changedOnly);
             Paint(_gizmosChip, _bones.kitDrawGizmos);
             TickCardAndReset();
+
+            // The tree used to be re-read only on clicks, so bones a clothing piece
+            // brought in place (BonesFramework) stayed out of it. Once a second while shown: a different bone count -> rebuild.
+            if (Time.unscaledTime >= _nextHierCheck)
+            {
+                _nextHierCheck = Time.unscaledTime + 1f;
+                int n = _bones.kitRoot.GetComponentsInChildren<Transform>(true).Length;
+                if (_hierCount != 0 && n != _hierCount)
+                    _tree.Rebuild();
+                _hierCount = n;
+            }
 
             Transform bone = _bones.kitTarget;
             if (bone != _shownBone)

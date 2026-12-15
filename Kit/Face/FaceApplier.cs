@@ -68,6 +68,16 @@ namespace HSPE.Kit.Face
                     next[g.Indices[i]] = Mathf.Clamp(w, 0f, 100f);
                 }
             }
+            // meshes the recipe sets exactly ("shape teeth" lines, male heads) are the recipe's, never followers
+            _exact.Clear();
+            foreach (KeyValuePair<string, float> p in result.Shapes)
+            {
+                SkinnedMeshRenderer r;
+                int index;
+                if (rig.FindShape(p.Key, out r, out index))
+                    _exact.Add(r);
+            }
+            Follow(rig, result);
             foreach (KeyValuePair<string, float> p in result.Shapes)
             {
                 SkinnedMeshRenderer r;
@@ -139,6 +149,112 @@ namespace HSPE.Kit.Face
                 if (rest.OwnPos == false && rest.OwnRot == false)
                     _bones.Remove(t);
             }
+        }
+
+        private readonly HashSet<SkinnedMeshRenderer> _exact = new HashSet<SkinnedMeshRenderer>();
+        private readonly HashSet<SkinnedMeshRenderer> _named = new HashSet<SkinnedMeshRenderer>();
+        private readonly HashSet<int> _seen = new HashSet<int>();
+        private readonly List<int> _keysScratch = new List<int>();
+
+        /// <summary>
+        /// A teeth / tongue / lashes / tears mesh whose shape names matched nothing this time (some heads
+        /// name them differently, so the teeth stayed shut while the mouth opened) follows the head the way the game
+        /// moves it: through the game's pattern table, head shape -> this mesh's shape. Every shape the table uses on
+        /// that mesh is written (0 when unused), like the name groups, so the game's own expression can't stack under it.
+        /// </summary>
+        private void Follow(FaceRig rig, FaceResult result)
+        {
+            if (rig.Links.Count == 0)
+                return;
+            _named.Clear(); // meshes the name groups wrote: their own names matched, those win
+            foreach (KeyValuePair<SkinnedMeshRenderer, Dictionary<int, float>> p in _next)
+                if (p.Value.Count != 0)
+                    _named.Add(p.Key);
+            foreach (FaceRig.Link l in rig.Links)
+            {
+                if (result.Uses(l.Part) == false || l.Follower == null || l.Source == null || _exact.Contains(l.Follower) || _named.Contains(l.Follower))
+                    continue;
+                Dictionary<int, float> src;
+                if (_next.TryGetValue(l.Source, out src) == false || src.Count == 0)
+                    continue;
+                int count = l.Follower.sharedMesh != null ? l.Follower.sharedMesh.blendShapeCount : 0;
+                int n = Mathf.Min(l.SourcePtn.Length, l.FollowerPtn.Length);
+                // anything to follow? (a mood that leaves this part alone wrote nothing on the head's shapes for it)
+                bool any = false;
+                for (int i = 0; i < n && any == false; i++)
+                {
+                    FBSTargetInfo.CloseOpen s = l.SourcePtn[i];
+                    float w;
+                    if (s != null)
+                        any = (src.TryGetValue(s.Close, out w) && w > 0f) || (src.TryGetValue(s.Open, out w) && w > 0f);
+                }
+                if (any == false || count == 0)
+                    continue;
+                Dictionary<int, float> next = Next(l.Follower);
+                foreach (FBSTargetInfo.CloseOpen f in l.FollowerPtn)
+                {
+                    if (f == null)
+                        continue;
+                    if (f.Close >= 0 && f.Close < count && next.ContainsKey(f.Close) == false) next[f.Close] = 0f;
+                    if (f.Open >= 0 && f.Open < count && next.ContainsKey(f.Open) == false) next[f.Open] = 0f;
+                }
+                // each head shape counts once (patterns share shapes: eye pattern 7 reuses pattern 1's closed eyes)
+                _seen.Clear();
+                for (int i = 0; i < n; i++)
+                {
+                    FBSTargetInfo.CloseOpen s = l.SourcePtn[i], f = l.FollowerPtn[i];
+                    if (s == null || f == null)
+                        continue;
+                    if (s.Close == s.Open)
+                    {
+                        // a one-shape pattern on the head (pout, tongue out): its weight goes to the follower's open shape
+                        AddFollow(src, s.Close, f.Open >= 0 ? f.Open : f.Close, next, count);
+                        continue;
+                    }
+                    AddFollow(src, s.Close, f.Close, next, count);
+                    AddFollow(src, s.Open, f.Open, next, count);
+                }
+                _keysScratch.Clear();
+                foreach (KeyValuePair<int, float> p in next)
+                    _keysScratch.Add(p.Key);
+                foreach (int k in _keysScratch)
+                    next[k] = Mathf.Clamp(next[k], 0f, 100f);
+            }
+        }
+
+        private void AddFollow(Dictionary<int, float> src, int from, int to, Dictionary<int, float> next, int count)
+        {
+            if (from < 0 || to < 0 || to >= count || _seen.Add(from) == false)
+                return;
+            float w;
+            if (src.TryGetValue(from, out w) == false || w == 0f)
+                return;
+            float old;
+            next.TryGetValue(to, out old);
+            next[to] = old + w;
+        }
+
+        /// <summary>Forgets renderers / bones that were destroyed (a head swap), so nothing touches them again.</summary>
+        public void Prune()
+        {
+            _scratchR.Clear();
+            foreach (KeyValuePair<SkinnedMeshRenderer, Dictionary<int, float>> p in _owned)
+                if (p.Key == null)
+                    _scratchR.Add(p.Key);
+            foreach (KeyValuePair<SkinnedMeshRenderer, Dictionary<int, float>> p in _next)
+                if (p.Key == null && _scratchR.Contains(p.Key) == false)
+                    _scratchR.Add(p.Key);
+            foreach (SkinnedMeshRenderer r in _scratchR)
+            {
+                _owned.Remove(r);
+                _next.Remove(r);
+            }
+            _scratch.Clear();
+            foreach (KeyValuePair<Transform, Rest> p in _bones)
+                if (p.Key == null)
+                    _scratch.Add(p.Key);
+            foreach (Transform t in _scratch)
+                _bones.Remove(t);
         }
 
         private Dictionary<int, float> Next(SkinnedMeshRenderer r)

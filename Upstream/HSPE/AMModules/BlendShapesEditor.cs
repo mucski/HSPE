@@ -93,7 +93,10 @@ namespace HSPE.AMModules
 			[HarmonyAfter("com.joan6694.hsplugins.instrumentation")]
 			public static void Postfix(FaceBlendShape __instance)
 			{
-				if (_instanceByFaceBlendShape.TryGetValue(__instance, out BlendShapesEditor editor))
+				// changed (HSPE fork): a face loaded after Init (Character Maker in Studio, a late head) is adopted
+				// by its PoseController instead of being skipped until the scene is reloaded
+				BlendShapesEditor editor = KitEditorFor(__instance);
+				if (editor != null)
 					editor.FaceBlendShapeOnPostLateUpdate();
 			}
 		}
@@ -208,7 +211,16 @@ namespace HSPE.AMModules
 						SkinnedMeshRenderer renderer = t.GetComponent<SkinnedMeshRenderer>();
 						if (renderer)
 						{
-							_dirtySkinnedMeshRenderers.Add(renderer, pair.Value);
+							// changed (HSPE fork): the new renderer can already hold values (the Face window rebinds at
+							// once) - Add threw every frame until the timeout; merge the old entries under them instead
+							if (_dirtySkinnedMeshRenderers.TryGetValue(renderer, out SkinnedMeshRendererData held))
+							{
+								foreach (KeyValuePair<int, BlendShapeData> bs in pair.Value.dirtyBlendShapes)
+									if (held.dirtyBlendShapes.ContainsKey(bs.Key) == false)
+										held.dirtyBlendShapes.Add(bs.Key, bs.Value);
+							}
+							else
+								_dirtySkinnedMeshRenderers.Add(renderer, pair.Value);
 							_headlessDirtySkinnedMeshRenderers.Remove(pair.Key);
 						}
 					}
@@ -248,7 +260,7 @@ namespace HSPE.AMModules
 			InstanceDict newInstances = new InstanceDict();
 			foreach (InstancePair pair in _instanceByFaceBlendShape)
 			{
-				if (pair.Key != null)
+				if (pair.Key != null && pair.Value != this) // changed (HSPE fork): drop this editor's faces too
 					newInstances.Add(pair.Key, pair.Value);
 			}
 			_instanceByFaceBlendShape = newInstances;
@@ -626,8 +638,9 @@ namespace HSPE.AMModules
 			//_instanceByFaceBlendShape.Add(_target.ociChar.charBody.fbsCtrl, this);
 
 			// note: no idea why the same key appears multiple times, unclear how this should be resolved at this time
-			if (!_instanceByFaceBlendShape.ContainsKey(_target.ociChar.charBody.fbsCtrl))
-				_instanceByFaceBlendShape.Add(_target.ociChar.charBody.fbsCtrl, this);
+			// changed (HSPE fork): overwrite - a face left mapped to a deleted editor kept this one from ever applying
+			if (_target.ociChar.charBody.fbsCtrl != null)
+				_instanceByFaceBlendShape[_target.ociChar.charBody.fbsCtrl] = this;
 			//_instanceByFaceBlendShape[_target.ociChar.charBody.fbsCtrl] = this;
 #elif PLAYHOME
 			_instanceByFaceBlendShape.Add(this._target.ociChar.charInfo.human, this);
@@ -709,19 +722,21 @@ namespace HSPE.AMModules
 		{
 			if (_dirtySkinnedMeshRenderers.Count == 0)
 				return;
+			// changed (HSPE fork): a destroyed renderer logged once per held shape per frame (a swapped head with a
+			// Face window face: 100+ lines a frame); now its entries move to the by-path list once
+			bool destroyed = false;
 			foreach (var kvp in _dirtySkinnedMeshRenderers)
 			{
-				foreach (KeyValuePair<int, BlendShapeData> weight in kvp.Value.dirtyBlendShapes)
+				if (kvp.Key == null || kvp.Value == null)
 				{
-					// ????
-					var data = kvp.Value;
-					if (kvp.Key == null) UnityEngine.Debug.Log("null kvp.key: " + data.path);
-					if (kvp.Value == null) UnityEngine.Debug.Log("null kvp.Value: " + data.path);
-
-					if (kvp.Key && kvp.Value != null)
-						kvp.Key.TrySetBlendShapeWeight(weight.Key, weight.Value.weight);
+					destroyed = true;
+					continue;
 				}
+				foreach (KeyValuePair<int, BlendShapeData> weight in kvp.Value.dirtyBlendShapes)
+					kvp.Key.TrySetBlendShapeWeight(weight.Key, weight.Value.weight);
 			}
+			if (destroyed)
+				KitDropDestroyed();
 		}
 
 

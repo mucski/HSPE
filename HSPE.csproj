@@ -42,6 +42,7 @@
     <Compile Include="Upstream\HSPE\**\*.cs" Exclude="Upstream\HSPE\obj\**;Upstream\HSPE\bin\**" />
     <Compile Include="Kit\**\*.cs" />
     <Compile Include="Shared\KitGuard.cs" />
+    <Compile Include="Shared\EulerMath.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -55,6 +55,7 @@ namespace HSPE.Kit.Advanced
         private ItemPicker _picker;
         private readonly List<SkinnedMeshRenderer> _meshes = new List<SkinnedMeshRenderer>();
         private float _nextCheck;
+        private int _syncTick;
         private KitCheckbox _linkEyes;
         private RectTransform _presetsButton;
         private KitPopover _popover;
@@ -165,6 +166,8 @@ namespace HSPE.Kit.Advanced
             if (Time.unscaledTime >= _nextCheck)
             {
                 _nextCheck = Time.unscaledTime + 0.5f;
+                if ((_syncTick++ & 1) == 0)
+                    _editor.KitSyncIfChanged();   // a clothing piece changed in place: its meshes join the list (once a second)
                 RefreshPicker();
             }
 

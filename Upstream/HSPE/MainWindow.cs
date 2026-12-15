@@ -248,6 +248,7 @@ namespace HSPE
 					BoobsEditor.TimelineCompatibility.Populate();
 					IKEditor.TimelineCompatibility.Populate();
 					Kit.Face.FaceTimeline.Populate(); // addition (HSPE fork, face window): the "Face" track
+					Kit.Bake.HSPEBakeProvider.Register(); // addition (Timeline baking): physics chains for Bake
 				});
 			}, 3);
 		}

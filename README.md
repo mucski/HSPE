@@ -27,6 +27,27 @@ Everything you save goes to `UserData\HSPE\` (pose presets, face presets, face-p
 
 To get Joan's original windows back: small window → Options → turn off **New HSPE window**, restart Studio.
 
+## New in 2.18.0
+
+- **Timeline X / Y / Z bone tracks**: with [Timeline 2.0.0](https://github.com/mucski/HSTimeline), bone rotation,
+  position and scale can be keyed per axis. Older Timeline versions and existing HSPE tracks are unaffected.
+- **Timeline Bake**: Timeline 2.0.0 can bake hair, skirt and breast physics (Dynamic Bones) into keys.
+- **Smoother with the pointer over HSPE**: undo no longer re-reads the selected characters every 2 seconds while the
+  pointer rests on an HSPE window, which caused small stutters on heavy scenes.
+- **Bones and Blend Shapes pages** now pick up bones and shapes that a clothing piece adds in place (for example a
+  body swapped by a character editor), without pressing Refresh.
+- **Face window: teeth and tongue open with the mouth on every head.** On stock heads 01, 03 and 04 the teeth and
+  tongue stayed shut (one stray shape name on those meshes kept the rest from matching the mouth), and some mod heads
+  name their teeth, tongue, lashes or tears differently. Those meshes now follow the head the way the game moves
+  them, through the game's own expression table.
+- **Face window keeps working after a late head load.** A head loaded after the character (Studio's Character
+  Maker, some replaces) was never picked up, so every HSPE blend shape on that character stopped showing until a
+  scene reload. A face write that fails now rebuilds the face and tries again.
+- **"Face changed elsewhere": Overwrite** now overwrites at once, and is not asked again on every edit while
+  something (a Timeline Blend Shapes track) keeps writing the same shapes.
+
+The three Face window fixes were contributed by **EroGraphy**.
+
 ## New in 2.17.0
 
 - **FK and Hands pages: right-click menu**, the same as on the IK page: copy an arm, hand or leg to the other side,
@@ -118,6 +139,8 @@ Bone presets, Blend, Reset All, bone settings on cards and scene save protection
 **Gru** (Grubster on Discord), based on ElusiveCake's `HSExtSave` branch, merged here with his permission. It also fixed two
 original bugs: Dirty Scale with symmetry / children copied the selected bone's scale onto the others, and duplicating
 an object could copy the wrong bone edits if the source changed in the same frame.
+
+Face window fixes in 2.18.0 (teeth and tongue on every head, late head loads, Overwrite): **EroGraphy**.
 
 ## Building
 

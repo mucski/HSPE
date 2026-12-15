@@ -306,8 +306,12 @@ namespace HSPE.Kit.Face
                 if (t != _tampered)
                 {
                     _tampered = t;
-                    _overwriteOk = false;
-                    _banner.text = t ? "Changed elsewhere (Blend Shapes / Bones page, paste or Timeline). The next face edit asks before overwriting." : "";
+                    // "Overwrite" holds until the face is clean again. Before, something that keeps writing
+                    // the same shapes (a Timeline Blend Shapes track) brought the question back on every edit and the
+                    // edit was dropped each time - the window looked dead
+                    if (t == false)
+                        _overwriteOk = false;
+                    _banner.text = t && _overwriteOk == false ? "Changed elsewhere (Blend Shapes / Bones page, paste or Timeline). The next face edit asks before overwriting." : "";
                 }
             }
         }
@@ -356,6 +360,12 @@ namespace HSPE.Kit.Face
                         {
                             _overwriteOk = true;
                             _banner.text = "";
+                            // Overwrite now, as the question says (before, nothing changed until the next edit)
+                            if (_session != null)
+                            {
+                                _session.Apply();
+                                RefreshMix();
+                            }
                         }
                     });
                 return false;

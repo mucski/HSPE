@@ -16,6 +16,19 @@ using UnityEngine.SceneManagement;
 
 /*
  Changelog:
+	v2.18.0:
+	- Timeline: bone rotation / position / scale tracks per axis (X, Y, Z), for Timeline 2.0.0
+	- Timeline: hair, skirt and breast physics can be baked into keys (Timeline 2.0.0 Bake)
+	- Undo no longer re-reads the selected characters every 2 s while the pointer rests on an HSPE window
+	- Bones and Blend Shapes pages pick up bones / meshes a clothing piece adds in place
+	- Face window: teeth and tongue open with the mouth on stock heads 01 / 03 / 04 (a stray shape name kept their
+	  shapes from matching) and on heads whose teeth / tongue / lashes / tears are named differently (they follow
+	  the head through the game's own pattern table)
+	- Face window and HSPE blend shapes keep working after a head is loaded later (Studio's Character Maker, some
+	  replaces); a failed face write rebuilds and retries
+	- Face window: "Overwrite" applies at once and is not asked again on every edit while something (a Timeline
+	  Blend Shapes track) keeps writing the same shapes
+	- The three Face window fixes above contributed by EroGraphy
 	v2.17.0:
 	- FK and Hands pages: right-click menu (copy arm / hand / leg to the other side, swap pose) as on the IK page
 	- FK and Hands pages: Ctrl-click selects several bones, right-click selects a whole finger or every finger of a
@@ -84,7 +97,7 @@ namespace HSPE
 		internal const string _guid = "com.joan6694.illusionplugins.poseeditor";
 		internal const int saveVersion = 0;
 #endif
-		internal const string _versionNum = "2.17.0";
+		internal const string _versionNum = "2.18.0";
 
 #if IPA
 		public override string Name { get { return _name; } }

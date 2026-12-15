@@ -21,7 +21,22 @@ namespace HSPE.Kit.Face
             public int[] Indices;
         }
 
+        /// <summary>
+        /// A mesh the game moves with another (teeth / tongue / beard with the head's mouth; lashes / tears with its
+        /// eyes), from the game's own pattern table: pattern i uses Source[i] on the head and Follower[i] here.
+        /// Used when the follower's shape names don't match the head's (some heads), so it still moves.
+        /// </summary>
+        internal sealed class Link
+        {
+            public FacePart Part;
+            public SkinnedMeshRenderer Source, Follower;
+            public FBSTargetInfo.CloseOpen[] SourcePtn, FollowerPtn;
+            public string Mesh; // follower's alias, or its object name
+        }
+
         public PoseController Target;
+        public FaceBlendShape Fbs; // the game's face controller this rig was bound to (a head swap replaces it)
+        public readonly List<Link> Links = new List<Link>();
         public string Sex;
         public readonly List<Group> Groups = new List<Group>();
         public readonly List<Transform> Bones = new List<Transform>();      // every usable bone under the face root
@@ -42,8 +57,20 @@ namespace HSPE.Kit.Face
             BlendShapesEditor bs = target._blendShapesEditor;
             rig.Sex = bs != null && bs.kitIsFemale ? "female" : "male";
             Transform root = target.transform;
+            rig.Fbs = bs != null ? bs.kitFaceBlendShape : null;
 
-            foreach (SkinnedMeshRenderer r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            // the meshes the game's face controller drives come first: a swapped head can linger for a frame and
+            // some mods carry spare copies - the first match per alias wins
+            List<SkinnedMeshRenderer> ordered = new List<SkinnedMeshRenderer>();
+            HashSet<SkinnedMeshRenderer> driven = DrivenBy(rig.Fbs);
+            SkinnedMeshRenderer[] all = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            foreach (SkinnedMeshRenderer r in all)
+                if (driven.Contains(r))
+                    ordered.Add(r);
+            foreach (SkinnedMeshRenderer r in all)
+                if (driven.Contains(r) == false)
+                    ordered.Add(r);
+            foreach (SkinnedMeshRenderer r in ordered)
             {
                 if (r.sharedMesh == null || r.sharedMesh.blendShapeCount == 0)
                     continue;
@@ -53,12 +80,100 @@ namespace HSPE.Kit.Face
                 rig._meshes.Add(alias, r);
                 rig.AddGroups(r, alias);
             }
+            if (rig.Fbs != null)
+            {
+                rig.AddLinks(rig.Fbs.EyesCtrl, FacePart.Eyes);
+                rig.AddLinks(rig.Fbs.MouthCtrl, FacePart.Mouth);
+            }
 
             rig.FaceRoot = FindDeep(root, "cf_J_FaceRoot") ?? FindDeep(root, "cm_J_FaceRoot");
             if (rig.FaceRoot != null)
                 rig.Collect(rig.FaceRoot, target._bonesEditor);
             rig.FindExtras(recipes);
+            Log.Write("face: bound " + target.name + " - " + rig.Describe());
             return rig;
+        }
+
+        // ---------------------------------------------------------------- the game's pattern tables
+
+        private static SkinnedMeshRenderer RendererOf(FBSTargetInfo t)
+        {
+            if (t == null)
+                return null;
+            SkinnedMeshRenderer r = t.GetSkinnedMeshRenderer();
+            if (r == null && t.ObjTarget != null)
+                r = t.ObjTarget.GetComponent<SkinnedMeshRenderer>();
+            return r;
+        }
+
+        private static HashSet<SkinnedMeshRenderer> DrivenBy(FaceBlendShape fbs)
+        {
+            HashSet<SkinnedMeshRenderer> set = new HashSet<SkinnedMeshRenderer>();
+            if (fbs == null)
+                return set;
+            FBSBase[] ctrls = { fbs.EyebrowCtrl, fbs.EyesCtrl, fbs.MouthCtrl };
+            foreach (FBSBase c in ctrls)
+                if (c != null && c.FBSTarget != null)
+                    foreach (FBSTargetInfo t in c.FBSTarget)
+                    {
+                        SkinnedMeshRenderer r = RendererOf(t);
+                        if (r != null)
+                            set.Add(r);
+                    }
+            return set;
+        }
+
+        /// <summary>
+        /// Eyes / mouth: every other mesh of the controller follows the head mesh by pattern. The brows mesh is a
+        /// target of the game's EYES controller, but here it is its own part (brows lines) - never a follower.
+        /// </summary>
+        private void AddLinks(FBSBase ctrl, FacePart part)
+        {
+            SkinnedMeshRenderer head;
+            if (ctrl == null || ctrl.FBSTarget == null || _meshes.TryGetValue("head", out head) == false)
+                return;
+            FBSTargetInfo source = null;
+            foreach (FBSTargetInfo t in ctrl.FBSTarget)
+                if (t != null && t.PtnSet != null && RendererOf(t) == head)
+                {
+                    source = t;
+                    break;
+                }
+            if (source == null)
+                return;
+            SkinnedMeshRenderer brows;
+            _meshes.TryGetValue("brows", out brows);
+            foreach (FBSTargetInfo t in ctrl.FBSTarget)
+            {
+                if (t == null || t == source || t.PtnSet == null)
+                    continue;
+                SkinnedMeshRenderer r = RendererOf(t);
+                if (r == null || r == head || r == brows || r.sharedMesh == null || r.sharedMesh.blendShapeCount == 0)
+                    continue;
+                string alias = null;
+                foreach (KeyValuePair<string, SkinnedMeshRenderer> m in _meshes)
+                    if (m.Value == r)
+                        alias = m.Key;
+                Links.Add(new Link { Part = part, Source = head, SourcePtn = source.PtnSet, Follower = r, FollowerPtn = t.PtnSet, Mesh = alias ?? r.name });
+            }
+        }
+
+        /// <summary>One log line: meshes found, their groups, the game's followers (for "it doesn't move on X" reports).</summary>
+        private string Describe()
+        {
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            sb.Append(Sex).Append(Fbs != null ? ", game face found" : ", NO game face");
+            foreach (KeyValuePair<string, SkinnedMeshRenderer> m in _meshes)
+            {
+                int n = 0;
+                foreach (Group g in Groups)
+                    if (g.Renderer == m.Value)
+                        n += g.Keys.Length;
+                sb.Append("; ").Append(m.Key).Append('=').Append(m.Value.name).Append(" (").Append(n).Append(" keys)");
+            }
+            foreach (Link l in Links)
+                sb.Append("; follows ").Append(l.Part).Append(": ").Append(l.Mesh);
+            return sb.ToString();
         }
 
         private static string AliasOf(string name)
@@ -229,7 +344,10 @@ namespace HSPE.Kit.Face
 
         public bool HasMesh(string alias) { return _meshes.ContainsKey(alias); }
 
-        /// <summary>Still the same character with the same meshes (a head / clothes change destroys renderers).</summary>
+        /// <summary>
+        /// Still the same character with the same meshes (a head / clothes change destroys renderers; a head swapped
+        /// in Studio's Character Maker also brings a new game face controller).
+        /// </summary>
         public bool Valid
         {
             get
@@ -239,7 +357,15 @@ namespace HSPE.Kit.Face
                 foreach (Group g in Groups)
                     if (g.Renderer == null)
                         return false;
-                return true;
+                foreach (KeyValuePair<string, SkinnedMeshRenderer> m in _meshes)
+                    if (m.Value == null)
+                        return false;
+                foreach (Link l in Links)
+                    if (l.Follower == null)
+                        return false;
+                BlendShapesEditor bs = Target._blendShapesEditor;
+                FaceBlendShape now = bs != null ? bs.kitFaceBlendShape : null;
+                return now == Fbs;
             }
         }
 

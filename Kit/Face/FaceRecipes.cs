@@ -247,7 +247,7 @@ namespace HSPE.Kit.Face
         }
 
         /// <summary>
-        /// A group's pattern keys: the text after the last '.', minus the suffix every name of the group shares
+        /// A group's pattern keys: the text after the last '.', minus the mesh tag the group's names end with
         /// ("_mu", "_ha" ...; none for the male head). "bs02_mayuge.e01_yorokobi_op_mu" -> "e01_yorokobi_op".
         /// </summary>
         public static string[] Keys(IList<string> groupNames)
@@ -261,9 +261,53 @@ namespace HSPE.Kit.Face
             }
             string suffix = CommonSuffix(keys);
             if (suffix.Length != 0)
+            {
                 for (int i = 0; i < keys.Length; i++)
                     keys[i] = keys[i].Substring(0, keys[i].Length - suffix.Length);
+                return keys;
+            }
+            // One stray name used to stop the tag from being stripped at all. Stock heads 01 / 03 / 04 have
+            // a 57th teeth shape "キー 57" (no "_ha") and a tongue backup "k39_fukure_sita_bak", so every teeth /
+            // tongue key kept its "_ha" / "_sita" and never matched the mouth: the teeth stayed shut. Now the tag
+            // most names end with is stripped from those names; the odd ones keep their names (and match nothing).
+            suffix = DominantTag(keys);
+            if (suffix.Length != 0)
+                for (int i = 0; i < keys.Length; i++)
+                    if (keys[i].Length > suffix.Length && keys[i].EndsWith(suffix, StringComparison.Ordinal))
+                        keys[i] = keys[i].Substring(0, keys[i].Length - suffix.Length);
             return keys;
+        }
+
+        /// <summary>
+        /// The last "_xxx" part at least 3 in 4 names of the group end with - never the open / closed state
+        /// ("_op" / "_cl"), which belongs to the key. "" when there is no such part.
+        /// </summary>
+        private static string DominantTag(string[] keys)
+        {
+            if (keys.Length < 2)
+                return "";
+            Dictionary<string, int> count = new Dictionary<string, int>();
+            foreach (string k in keys)
+            {
+                int us = k.LastIndexOf('_');
+                if (us <= 0 || us == k.Length - 1)
+                    continue;
+                string tag = k.Substring(us);
+                int c;
+                count.TryGetValue(tag, out c);
+                count[tag] = c + 1;
+            }
+            string best = "";
+            int bestCount = 0;
+            foreach (KeyValuePair<string, int> p in count)
+                if (p.Value > bestCount)
+                {
+                    best = p.Key;
+                    bestCount = p.Value;
+                }
+            if (best == "_op" || best == "_cl" || bestCount * 4 < keys.Length * 3)
+                return "";
+            return best;
         }
 
         private static string CommonSuffix(string[] keys)
@@ -286,6 +330,8 @@ namespace HSPE.Kit.Face
             if (us < 0)
                 return "";
             s = s.Substring(us);
+            if (s == "_op" || s == "_cl")
+                return ""; // a group of only open (or closed) shapes: the state is part of every key
             for (int i = 0; i < keys.Length; i++)
                 if (keys[i].Length <= s.Length)
                     return "";
