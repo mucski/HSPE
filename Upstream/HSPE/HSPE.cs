@@ -16,6 +16,8 @@ using UnityEngine.SceneManagement;
 
 /*
  Changelog:
+	v2.19.1:
+	- Previous / next arrows beside the item dropdown (Dynamic Bones, Colliders, IK, Blend Shapes)
 	v2.19.0:
 	- Face window is non-destructive: an HSPE edit on a shape or bone the window takes becomes the face's base (captured
 	  once, when you edit in the window; saved with the face, face data v3) and comes back when the face lets go.
@@ -133,7 +135,7 @@ namespace HSPE
 		internal const string _guid = "com.joan6694.illusionplugins.poseeditor";
 		internal const int saveVersion = 0;
 #endif
-		internal const string _versionNum = "2.19.0";
+		internal const string _versionNum = "2.19.1";
 
 #if IPA
 		public override string Name { get { return _name; } }

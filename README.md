@@ -28,6 +28,11 @@ Everything you save goes to `UserData\HSPE\` (pose presets, face presets, face-p
 
 To get Joan's original windows back: small window → Options → turn off **New HSPE window**, restart Studio.
 
+## New in 2.19.1
+
+- **Previous / next arrows** beside the dropdown on the Dynamic Bones, Colliders, IK and Blend Shapes pages, to step
+  through the items without opening the list.
+
 ## New in 2.19.0
 
 - **Non-destructive Face window.** Values set on the Blend Shapes or Bones pages are no longer lost under the face.

@@ -8,7 +8,7 @@ namespace HSPE.Kit.Advanced
 
     /// <summary>
     /// Picks the item a module page edits (solver, collider, dynamic bone, mesh) from a dropdown in the page's toolbar
-    /// instead of a list. One item = a plain label.
+    /// instead of a list, with previous / next arrows beside it (they wrap around). One item = a plain label.
     /// Changed items are marked "●". Options are only rebuilt when the items or their changed state differ.
     /// </summary>
     internal sealed class ItemPicker
@@ -16,6 +16,8 @@ namespace HSPE.Kit.Advanced
         public RectTransform Root;
         public IntHandler OnPicked;
         private KitDropdown _dropdown;
+        private KitIconButton _prev, _next;
+        private int _count;
         private Text _single;
         private string _signature;
         private int _selected = -2;
@@ -42,9 +44,11 @@ namespace HSPE.Kit.Advanced
             LayoutElement le = Kit.Layout(p.Root.gameObject, -1f, 32f);
             le.flexibleWidth = 1f;
             le.minWidth = 120f;
-            p._dropdown = KitDropdown.Create(p.Root, new List<string> { "" }, 0, i => { if (p.OnPicked != null) p.OnPicked(i); });
+            p._dropdown = KitDropdown.Create(p.Root, new List<string> { "" }, 0, p.Pick);
             Kit.IgnoreLayout(p._dropdown.gameObject);
-            Kit.Fill((RectTransform)p._dropdown.transform);
+            Kit.Fill((RectTransform)p._dropdown.transform, ArrowSize + 4f, 0f, ArrowSize + 4f, 0f);
+            p._prev = p.Arrow(-1, "Previous");
+            p._next = p.Arrow(1, "Next");
             p._dropdown.SearchThreshold = 10;
             if (tooltip != null)
                 KitTooltip.Attach(p._dropdown.gameObject, tooltip);
@@ -54,6 +58,37 @@ namespace HSPE.Kit.Advanced
             p._single.verticalOverflow = VerticalWrapMode.Truncate;
             Kit.Fill(p._single.rectTransform, 4f, 0f, 4f, 0f);
             return p;
+        }
+
+        private const float ArrowSize = 28f;
+
+        private KitIconButton Arrow(int dir, string tooltip)
+        {
+            KitIconButton b = KitIconButton.Create(Root, Sprites.Chevron, ArrowSize, false, () => Step(dir));
+            b.Icon.transform.localEulerAngles = new Vector3(0f, 0f, dir * 90f);
+            Kit.IgnoreLayout(b.gameObject);
+            float side = dir < 0 ? 0f : 1f;
+            b.Rect.anchorMin = b.Rect.anchorMax = b.Rect.pivot = new Vector2(side, 0.5f);
+            b.Rect.anchoredPosition = Vector2.zero;
+            KitTooltip.Attach(b.gameObject, tooltip);
+            return b;
+        }
+
+        private void Step(int dir)
+        {
+            if (_count < 2)
+                return;
+            int i = _selected < 0 ? (dir > 0 ? 0 : _count - 1) : (_selected + dir + _count) % _count;
+            _dropdown.Selected = i;
+            Pick(i);
+        }
+
+        /// <summary>Remembers the pick at once: the page only calls Set a few times a second, and fast arrow clicks must keep moving.</summary>
+        private void Pick(int i)
+        {
+            _selected = i;
+            if (OnPicked != null)
+                OnPicked(i);
         }
 
         /// <summary>labels[i] of item i; dirty[i] marks it changed; selected = index or -1.</summary>
@@ -67,6 +102,9 @@ namespace HSPE.Kit.Advanced
                 return;
             _signature = sig;
             _selected = selected;
+            _count = labels.Count;
+            _prev.gameObject.SetActive(_count > 1);
+            _next.gameObject.SetActive(_count > 1);
 
             if (labels.Count <= 1)
             {
