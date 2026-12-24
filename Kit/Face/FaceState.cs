@@ -11,15 +11,34 @@ namespace HSPE.Kit.Face
     /// </summary>
     internal static class FaceState
     {
+        /// <summary>
+        /// The face data version ("v" on &lt;face&gt;): 1 = no base saved (offsets on the rest pose); 2 and 3 = a base is
+        /// saved with the face (3: captured only from window edits). A base is read from v2 and newer; v1 faces keep
+        /// the rest pose. What the drags mean is separate and never follows from "v": the input's "dragVersion"
+        /// (FaceInputData.Read), missing = the 2.18 moves. A 2.18 face saved again has v 3 and still no dragVersion.
+        /// </summary>
+        internal const int DataVersion = 3;
+
         public static void Save(PoseController pc, XmlTextWriter w)
         {
             FaceSession s = FaceSessions.Get(pc, false);
-            if (s == null || s.Input.IsNeutral)
+            // a neutral face with a captured base still saves the base: a Face track that passes this neutral moment
+            // must play the same after a reload
+            if (s == null || (s.Input.IsNeutral && s.Applier.HasBase == false))
                 return;
             w.WriteStartElement("face");
-            w.WriteAttributeString("v", "1");
+            w.WriteAttributeString("v", DataVersion.ToString(System.Globalization.CultureInfo.InvariantCulture));
             FaceTimeline.WriteInput(w, s.Input);
+            s.Applier.WriteBase(w, pc.transform); // the base the window captured from HSPE edits
             w.WriteEndElement();
+        }
+
+        /// <summary>The "v" of a saved &lt;face&gt; node (missing = 1).</summary>
+        internal static int VersionOf(XmlNode face)
+        {
+            XmlAttribute v = face.Attributes != null ? face.Attributes["v"] : null;
+            int n;
+            return v != null && int.TryParse(v.Value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out n) && n > 0 ? n : 1;
         }
 
         /// <summary>
@@ -48,7 +67,9 @@ namespace HSPE.Kit.Face
                 return;
             s.Forget();
             s.Input.CopyFrom(FaceTimeline.ReadInput(face));
-            s.Apply(); // writes the same values HSPE just loaded, and takes ownership of them again
+            if (VersionOf(face) >= 2)
+                s.Applier.ReadBase(face, pc.transform); // v1 (2.18): no base - offsets on the rest pose, as it saved them
+            s.Apply(); // not a window edit: never captures; writes the same values HSPE just loaded and owns them again
             s.Version++;
         }
 

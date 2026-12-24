@@ -218,8 +218,8 @@ namespace HSPE.Kit.Advanced
             Paint(_gizmosChip, _bones.kitDrawGizmos);
             TickCardAndReset();
 
-            // The tree used to be re-read only on clicks, so bones a clothing piece
-            // brought in place (BonesFramework) stayed out of it. Once a second while shown: a different bone count -> rebuild.
+            // Bones a clothing piece brings in place (BonesFramework) come without a click: once a second while shown,
+            // a different bone count -> rebuild.
             if (Time.unscaledTime >= _nextHierCheck)
             {
                 _nextHierCheck = Time.unscaledTime + 1f;

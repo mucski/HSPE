@@ -133,7 +133,7 @@ namespace HSPE.Kit.Face
         public static void Apply(FacePreset p, FaceSession session)
         {
             session.Input.CopyFrom(p.Input);
-            session.Apply();
+            session.ApplyFromWindow(); // a preset picked in the window
             OCIChar chara = Chara(session);
             if (chara == null)
                 return;

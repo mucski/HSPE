@@ -94,84 +94,21 @@ namespace HSPE.Kit.Face
             o.EyeOpen = Mathf.Lerp(l.EyeOpen, r.EyeOpen, factor);
             o.MouthOpen = Mathf.Lerp(l.MouthOpen, r.MouthOpen, factor);
 
-            // drags: every key of either side (missing = 0), arrays reused
-            foreach (KeyValuePair<string, float[]> d in o.Drags)
-                d.Value[0] = d.Value[1] = 0f;
-            BlendDrags(o, l, 1f - factor);
-            BlendDrags(o, r, factor);
+            // drags: every key of either side (missing = 0), arrays reused. Keys whose drags mean different things
+            // (one saved by HSPE 2.18, one by 2.19) each keep their meaning and cross-fade: the nearer key's drags
+            // go to Drags, the other's to OtherDrags.
+            Blend(o, l, r, factor);
 
             s.Apply();
             s.Version++;
         }
 
-        private static void BlendDrags(FaceInput into, FaceInput from, float w)
-        {
-            if (w == 0f)
-                return;
-            foreach (KeyValuePair<string, float[]> d in from.Drags)
-            {
-                float[] v;
-                if (into.Drags.TryGetValue(d.Key, out v) == false || v == null)
-                    into.Drags[d.Key] = v = new float[2];
-                v[0] += d.Value[0] * w;
-                v[1] += d.Value[1] * w;
-            }
-        }
+        internal static void Blend(FaceInput o, FaceInput l, FaceInput r, float factor) { FaceInputData.Blend(o, l, r, factor); }
 
         // ---------------------------------------------------------------- xml (attributes only, like HSPE's other tracks)
 
-        internal static void WriteInput(XmlTextWriter w, FaceInput v)
-        {
-            w.WriteAttributeString("angle", v.Angle.ToString("R", CultureInfo.InvariantCulture));
-            w.WriteAttributeString("radius", v.Radius.ToString("R", CultureInfo.InvariantCulture));
-            if (v.Vowel != null)
-                w.WriteAttributeString("vowel", v.Vowel);
-            w.WriteAttributeString("eyeOpen", v.EyeOpen.ToString("R", CultureInfo.InvariantCulture));
-            w.WriteAttributeString("mouthOpen", v.MouthOpen.ToString("R", CultureInfo.InvariantCulture));
-            StringBuilder sb = new StringBuilder();
-            foreach (KeyValuePair<string, float[]> d in v.Drags)
-            {
-                if (d.Value == null || (d.Value[0] == 0f && d.Value[1] == 0f))
-                    continue;
-                if (sb.Length != 0)
-                    sb.Append(';');
-                sb.Append(d.Key).Append('=').Append(d.Value[0].ToString("R", CultureInfo.InvariantCulture)).Append(',').Append(d.Value[1].ToString("R", CultureInfo.InvariantCulture));
-            }
-            if (sb.Length != 0)
-                w.WriteAttributeString("drags", sb.ToString());
-        }
+        internal static void WriteInput(XmlTextWriter w, FaceInput v) { FaceInputData.Write(w, v); }
 
-        internal static FaceInput ReadInput(XmlNode node)
-        {
-            FaceInput v = new FaceInput
-            {
-                Angle = F(node, "angle", 0f),
-                Radius = F(node, "radius", 0f),
-                EyeOpen = F(node, "eyeOpen", 1f),
-                MouthOpen = F(node, "mouthOpen", 0f),
-            };
-            XmlAttribute vowel = node.Attributes["vowel"];
-            v.Vowel = vowel != null && vowel.Value.Length != 0 ? vowel.Value : null;
-            XmlAttribute drags = node.Attributes["drags"];
-            if (drags != null)
-                foreach (string item in drags.Value.Split(';'))
-                {
-                    int eq = item.LastIndexOf('=');
-                    if (eq <= 0)
-                        continue;
-                    string[] xy = item.Substring(eq + 1).Split(',');
-                    float x, y;
-                    if (xy.Length == 2 && float.TryParse(xy[0], NumberStyles.Float, CultureInfo.InvariantCulture, out x) && float.TryParse(xy[1], NumberStyles.Float, CultureInfo.InvariantCulture, out y))
-                        v.Drags[item.Substring(0, eq)] = new[] { x, y };
-                }
-            return v;
-        }
-
-        private static float F(XmlNode node, string name, float fallback)
-        {
-            XmlAttribute a = node.Attributes[name];
-            float f;
-            return a != null && float.TryParse(a.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out f) ? f : fallback;
-        }
+        internal static FaceInput ReadInput(XmlNode node) { return FaceInputData.Read(node); }
     }
 }

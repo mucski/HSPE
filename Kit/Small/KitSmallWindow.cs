@@ -406,7 +406,7 @@ namespace HSPE.Kit.Small
 
         private void OpenOptions()
         {
-            _popover = KitPopover.Open(250f);
+            _popover = KitPopover.Open(300f); // wider for the two shortcut rows
             RectTransform c = _popover.Content;
             KitLayout.Header(c, "Options");
 
@@ -416,9 +416,16 @@ namespace HSPE.Kit.Small
             Kit.Layout(kl.gameObject, 100f, 20f);
             KitLayout.Flexible(keyRow);
             KitButton key = KitButton.Create(keyRow, _main._mainWindowKeyCode.ToString(), ButtonStyle.Secondary, delegate { _main._shortcutKeyButton.onClick.Invoke(); });
-            Kit.Layout(key.gameObject, 110f, 34f);
+            Kit.Layout(key.gameObject, ShortcutBoxW, 34f);
             _hotkeyLabel = key.GetComponentInChildren<Text>();
             KitTooltip.Attach(key.gameObject, "Click, then press the key that shows / hides this window");
+
+            // Advanced / Face window shortcuts (Ctrl / Shift / Alt allowed; Backspace / Delete clears = off),
+            // saved in configNEO.xml
+            ShortcutRow(c, "Advanced window", HspeHotkeys.Advanced(_main), k => HspeHotkeys.SetAdvanced(_main, k),
+                "Click, then press the keys that open / close the Advanced window of the selected character (off until you set one, e.g. " + HspeHotkeys.SuggestedAdvanced + "). Backspace or Delete turns it off, Esc cancels");
+            ShortcutRow(c, "Face window", HspeHotkeys.Face(_main), k => HspeHotkeys.SetFace(_main, k),
+                "Click, then press the keys that open / close the Face window (off until you set one, e.g. " + HspeHotkeys.SuggestedFace + "). Backspace or Delete turns it off, Esc cancels");
 
             KitCheckbox.Create(c, "Crotch correction by default", _main._crotchCorrectionByDefaultToggle.isOn, b => _main._crotchCorrectionByDefaultToggle.isOn = b);
             KitCheckbox.Create(c, "Ankle correction by default", _main._anklesCorrectionByDefaultToggle.isOn, b => _main._anklesCorrectionByDefaultToggle.isOn = b);
@@ -431,6 +438,26 @@ namespace HSPE.Kit.Small
                 _hotkeyLabel = null;
             };
             _popover.Place(_optionsButton);
+        }
+
+        private const float ShortcutBoxW = 130f;
+
+        private static void ShortcutRow(RectTransform parent, string label, KitHotkey value, HotkeyHandler onChanged, string tip)
+        {
+            KitHotkeyField f = KitHotkeyField.Create(parent, label, value, onChanged);
+            Kit.Layout(f.gameObject, ShortcutBoxW, 34f); // the kit's box is 170 wide: match the Window key button
+            KitTooltip.Attach(f.gameObject, tip);
+            // no clear X: while the box listens, Backspace / Delete clear it (the kit never takes them as a shortcut).
+            // The X comes and goes with the value, which moved the box sideways; out of the layout and invisible for good
+            foreach (KitIconButton x in f.transform.parent.GetComponentsInChildren<KitIconButton>(true))
+            {
+                LayoutElement le = x.GetComponent<LayoutElement>() ?? x.gameObject.AddComponent<LayoutElement>();
+                le.ignoreLayout = true;
+                CanvasGroup g = x.GetComponent<CanvasGroup>() ?? x.gameObject.AddComponent<CanvasGroup>();
+                g.alpha = 0f;
+                g.blocksRaycasts = false;
+                g.interactable = false;
+            }
         }
 
         private void OpenPresets()

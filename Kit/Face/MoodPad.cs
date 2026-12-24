@@ -22,7 +22,7 @@ namespace HSPE.Kit.Face
         private RectTransform _area;
         private Image _dot;
         private readonly List<Text> _labels = new List<Text>();
-        private readonly List<float> _angles = new List<float>(); // per label, radians (was parsed back from the name each refresh)
+        private readonly List<float> _angles = new List<float>(); // per label, radians
         private FaceSession _session;
         private bool _dragging;
         private float _lastWidth = -1f;

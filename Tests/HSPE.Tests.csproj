@@ -14,12 +14,22 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Only Unity-free Kit files may be linked here. -->
+    <!-- Only Unity-free Kit files may be linked here (FaceState / FaceApplier run on Stubs.cs). -->
     <Compile Include="..\Kit\Transfer\ModuleMask.cs" />
     <Compile Include="..\Kit\Transfer\MeshInfo.cs" />
     <Compile Include="..\Kit\Transfer\PresetDocument.cs" />
     <Compile Include="..\Kit\Face\FaceRecipes.cs" />
     <Compile Include="..\Kit\Face\FaceMix.cs" />
+    <Compile Include="..\Kit\Face\FaceLimits.cs" />
+    <Compile Include="..\Kit\Face\FaceLegacy.cs" />
+    <Compile Include="..\Kit\Face\FaceInputData.cs" />
+    <!-- 2.18 and EroGraphy's 2.19 mixers, to pin what saved faces mean (DragVersionTests) -->
+    <Compile Include="Reference\**\*.cs" />
+    <Compile Include="..\Kit\Face\FaceState.cs" />
+    <Compile Include="..\Kit\Face\FaceApplier.cs" />
+    <Compile Include="Stubs.cs" />
+    <Compile Include="FaceStateTests.cs" />
+    <Compile Include="DragVersionTests.cs" />
     <Compile Include="Program.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

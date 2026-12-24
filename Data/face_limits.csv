@@ -1,0 +1,168 @@
+# HSPE Face window - drag point limits. Change Min and Max - save as CSV - then in the Face window: More (...) > Reload recipes + limits.,,,,,,,
+# Left and right are HERS (the character's). On the front view her left is on your right. The profile view faces her right.,,,,,,,
+# Min = the value at a full drag to her right / down / back.   Max = at a full drag to her left / up / forward.   0 = nothing that way.,,,,,,,
+# Front view drags: right-left and down-up. Profile view drags: back-forward (dragging the profile dot right = back) and down-up.,,,,,,,
+# move = bone position (the same numbers as HSPE's Bones page).   turn = degrees.   shape = blend shape weight 0-100.,,,,,,,
+# A row with no Point adds another bone (or shape) to the row above.,,,,,,,
+# Corner rows - Drag in brackets like (left forward up): the shapes with the dot fully that way (weight in Max). Shapes a corner,,,,,,,
+#   doesn't list go back to 0 there; the middle is 0; in between the shapes blend. Changes = the shape: e.g. mouth shape k53_fera_a on tongue.,,,,,,,
+# 'on tongue' = only the tongue mesh (lips and teeth stay put). Without it the shape moves every mouth mesh that has it.,,,,,,,
+# This sheet is the only place the moves are set (face_recipes.txt only places the dots). Your copy is UserData\HSPE\Face\face_limits.csv -,,,,,,,
+#   updates bring a new default in Plugins\HSPE - points your copy doesn't list (new ones) come from there. Delete your copy to start over.,,,,,,,
+Point,Drag,HSPE Blend Shape Line,Changes,Min,Max,Unit,Notes
+BrowL,right-left,,*_J_Mayu_L turn z,10,-10,degrees,eyebrow
+BrowL,down-up,,*_J_Mayu_L move y,-0.004,0.004,units,eyebrow
+BrowR,right-left,,*_J_Mayu_R turn z,10,-10,degrees,eyebrow
+BrowR,down-up,,*_J_Mayu_R move y,-0.004,0.004,units,eyebrow
+LidL,right-left,,*_J_Eye02_L turn y,5,-5,degrees,upper eyelid
+LidL,down-up,,*_J_Eye02_L turn x,15,-15,degrees,upper eyelid
+LidR,right-left,,*_J_Eye02_R turn y,5,-5,degrees,upper eyelid
+LidR,down-up,,*_J_Eye02_R turn x,15,-15,degrees,upper eyelid
+EyeL,right-left,,*_J_eye_rs_L turn y,20,-20,degrees,eyeball direction (adds to Studio's eye look)
+EyeL,down-up,,*_J_eye_rs_L turn x,12,-12,degrees,eyeball direction (adds to Studio's eye look)
+EyeR,right-left,,*_J_eye_rs_R turn y,20,-20,degrees,eyeball direction (adds to Studio's eye look)
+EyeR,down-up,,*_J_eye_rs_R turn x,12,-12,degrees,eyeball direction (adds to Studio's eye look)
+LidLowL,right-left,,*_J_Eye04_L turn y,12,-12,degrees,lower eyelid
+LidLowL,down-up,,*_J_Eye04_L turn x,12,-12,degrees,lower eyelid
+LidLowR,right-left,,*_J_Eye04_R turn y,12,-12,degrees,lower eyelid
+LidLowR,down-up,,*_J_Eye04_R turn x,12,-12,degrees,lower eyelid
+CheekL,right-left,,*_J_CheekUp_L move x,0.006,-0.006,units,upper cheek
+CheekL,down-up,,*_J_CheekUp_L move y,-0.013,0.007,units,upper cheek
+CheekL,back-forward,,*_J_CheekUp_L move z,-0.01,0.01,units,upper cheek
+CheekR,right-left,,*_J_CheekUp_R move x,0.006,-0.006,units,upper cheek
+CheekR,down-up,,*_J_CheekUp_R move y,-0.013,0.007,units,upper cheek
+CheekR,back-forward,,*_J_CheekUp_R move z,-0.01,0.01,units,upper cheek
+CheekLowL,right-left,,*_J_CheekLow_L move x,0.01,-0.01,units,lower cheek
+CheekLowL,down-up,,*_J_CheekLow_L move y,-0.015,0.015,units,lower cheek
+CheekLowL,back-forward,,*_J_CheekLow_L move z,-0.02,0.02,units,lower cheek
+CheekLowR,right-left,,*_J_CheekLow_R move x,0.01,-0.01,units,lower cheek
+CheekLowR,down-up,,*_J_CheekLow_R move y,-0.015,0.015,units,lower cheek
+CheekLowR,back-forward,,*_J_CheekLow_R move z,-0.02,0.02,units,lower cheek
+LipUp,down-up,,*_J_Mouthup move y,-0.003,0.003,units,upper lip
+LipUp,back-forward,,*_J_Mouthup move z,-0.003,0.003,units,upper lip
+CornerL,right-left,,*_J_Mouth_L move x,0.01,-0.01,units,mouth corner
+CornerL,down-up,,*_J_Mouth_L move y,-0.012,0.012,units,mouth corner
+CornerL,back-forward,,*_J_Mouth_L move z,-0.008,0.01,units,mouth corner
+CornerR,right-left,,*_J_Mouth_R move x,0.01,-0.01,units,mouth corner
+CornerR,down-up,,*_J_Mouth_R move y,-0.012,0.012,units,mouth corner
+CornerR,back-forward,,*_J_Mouth_R move z,-0.008,0.01,units,mouth corner
+Tongue,"(left, forward, up)",47,mouth shape k48_sitadasi_e on tongue,,100,weight,tongue mesh (female)
+Tongue,"(left, forward, up)",52,mouth shape k53_fera_a on tongue,,100,weight,tongue mesh (female)
+Tongue,"(left, forward)",47,mouth shape k48_sitadasi_e on tongue,,50,weight,tongue mesh (female)
+Tongue,"(left, forward)",51,mouth shape k52_iki on tongue,,50,weight,tongue mesh (female)
+Tongue,"(left, forward)",52,mouth shape k53_fera_a on tongue,,100,weight,tongue mesh (female)
+Tongue,"(left, forward)",54,mouth shape k55_name_a on tongue,,50,weight,tongue mesh (female)
+Tongue,"(left, forward)",55,mouth shape k56_name_b on tongue,,50,weight,tongue mesh (female)
+Tongue,"(left, forward, down)",34,mouth shape k37_sakebi_cl on tongue,,100,weight,tongue mesh (female)
+Tongue,"(left, forward, down)",51,mouth shape k52_iki on tongue,,100,weight,tongue mesh (female)
+Tongue,"(left, forward, down)",52,mouth shape k53_fera_a on tongue,,100,weight,tongue mesh (female)
+Tongue,"(left, forward, down)",54,mouth shape k55_name_a on tongue,,100,weight,tongue mesh (female)
+Tongue,"(left, forward, down)",55,mouth shape k56_name_b on tongue,,100,weight,tongue mesh (female)
+Tongue,"(left, up)",47,mouth shape k48_sitadasi_e on tongue,,100,weight,tongue mesh (female)
+Tongue,(left),34,mouth shape k37_sakebi_cl on tongue,,50,weight,tongue mesh (female)
+Tongue,(left),47,mouth shape k48_sitadasi_e on tongue,,50,weight,tongue mesh (female)
+Tongue,(left),51,mouth shape k52_iki on tongue,,50,weight,tongue mesh (female)
+Tongue,(left),52,mouth shape k53_fera_a on tongue,,50,weight,tongue mesh (female)
+Tongue,(left),54,mouth shape k55_name_a on tongue,,50,weight,tongue mesh (female)
+Tongue,(left),55,mouth shape k56_name_b on tongue,,90,weight,tongue mesh (female)
+Tongue,"(left, down)",34,mouth shape k37_sakebi_cl on tongue,,100,weight,tongue mesh (female)
+Tongue,"(left, down)",51,mouth shape k52_iki on tongue,,100,weight,tongue mesh (female)
+Tongue,"(left, down)",52,mouth shape k53_fera_a on tongue,,50,weight,tongue mesh (female)
+Tongue,"(left, down)",54,mouth shape k55_name_a on tongue,,100,weight,tongue mesh (female)
+Tongue,"(left, down)",55,mouth shape k56_name_b on tongue,,100,weight,tongue mesh (female)
+Tongue,"(left, back, up)",36,mouth shape k38_kuisibari_cl on tongue,,100,weight,tongue mesh (female)
+Tongue,"(left, back, up)",47,mouth shape k48_sitadasi_e on tongue,,50,weight,tongue mesh (female)
+Tongue,"(left, back, up)",52,mouth shape k53_fera_a on tongue,,0,weight,tongue mesh (female)
+Tongue,"(left, back)",34,mouth shape k37_sakebi_cl on tongue,,50,weight,tongue mesh (female)
+Tongue,"(left, back)",47,mouth shape k48_sitadasi_e on tongue,,50,weight,tongue mesh (female)
+Tongue,"(left, back)",51,mouth shape k52_iki on tongue,,50,weight,tongue mesh (female)
+Tongue,"(left, back)",52,mouth shape k53_fera_a on tongue,,0,weight,tongue mesh (female)
+Tongue,"(left, back)",54,mouth shape k55_name_a on tongue,,50,weight,tongue mesh (female)
+Tongue,"(left, back)",55,mouth shape k56_name_b on tongue,,50,weight,tongue mesh (female)
+Tongue,"(left, back, down)",34,mouth shape k37_sakebi_cl on tongue,,100,weight,tongue mesh (female)
+Tongue,"(left, back, down)",51,mouth shape k52_iki on tongue,,100,weight,tongue mesh (female)
+Tongue,"(left, back, down)",52,mouth shape k53_fera_a on tongue,,0,weight,tongue mesh (female)
+Tongue,"(left, back, down)",54,mouth shape k55_name_a on tongue,,100,weight,tongue mesh (female)
+Tongue,"(left, back, down)",55,mouth shape k56_name_b on tongue,,100,weight,tongue mesh (female)
+Tongue,"(forward, up)",38,mouth shape k39_fukure on tongue,,100,weight,tongue mesh (female)
+Tongue,"(forward, up)",49,mouth shape k50_ahe_b on tongue,,30,weight,tongue mesh (female)
+Tongue,"(forward, up)",52,mouth shape k53_fera_a on tongue,,100,weight,tongue mesh (female)
+Tongue,"(forward, up)",53,mouth shape k54_fera_b on tongue,,100,weight,tongue mesh (female)
+Tongue,(forward),49,mouth shape k50_ahe_b on tongue,,100,weight,tongue mesh (female)
+Tongue,(forward),52,mouth shape k53_fera_a on tongue,,100,weight,tongue mesh (female)
+Tongue,"(forward, down)",38,mouth shape k39_fukure on tongue,,20,weight,tongue mesh (female)
+Tongue,"(forward, down)",49,mouth shape k50_ahe_b on tongue,,30,weight,tongue mesh (female)
+Tongue,"(forward, down)",52,mouth shape k53_fera_a on tongue,,100,weight,tongue mesh (female)
+Tongue,"(forward, down)",53,mouth shape k54_fera_b on tongue,,100,weight,tongue mesh (female)
+Tongue,(up),38,mouth shape k39_fukure on tongue,,100,weight,tongue mesh (female)
+Tongue,(down),34,mouth shape k37_sakebi_cl on tongue,,50,weight,tongue mesh (female)
+Tongue,(down),52,mouth shape k53_fera_a on tongue,,50,weight,tongue mesh (female)
+Tongue,(down),54,mouth shape k55_name_a on tongue,,50,weight,tongue mesh (female)
+Tongue,"(back, up)",36,mouth shape k38_kuisibari_cl on tongue,,100,weight,tongue mesh (female)
+Tongue,"(back, up)",38,mouth shape k39_fukure on tongue,,50,weight,tongue mesh (female)
+Tongue,"(back, up)",52,mouth shape k53_fera_a on tongue,,0,weight,tongue mesh (female)
+Tongue,(back),34,mouth shape k37_sakebi_cl on tongue,,50,weight,tongue mesh (female)
+Tongue,(back),52,mouth shape k53_fera_a on tongue,,0,weight,tongue mesh (female)
+Tongue,(back),54,mouth shape k55_name_a on tongue,,50,weight,tongue mesh (female)
+Tongue,(back),55,mouth shape k56_name_b on tongue,,50,weight,tongue mesh (female)
+Tongue,"(back, down)",34,mouth shape k37_sakebi_cl on tongue,,100,weight,tongue mesh (female)
+Tongue,"(back, down)",52,mouth shape k53_fera_a on tongue,,0,weight,tongue mesh (female)
+Tongue,"(back, down)",54,mouth shape k55_name_a on tongue,,50,weight,tongue mesh (female)
+Tongue,"(right, forward, up)",46,mouth shape k47_sitadasi_d on tongue,,100,weight,tongue mesh (female)
+Tongue,"(right, forward, up)",52,mouth shape k53_fera_a on tongue,,100,weight,tongue mesh (female)
+Tongue,"(right, forward)",34,mouth shape k37_sakebi_cl on tongue,,50,weight,tongue mesh (female)
+Tongue,"(right, forward)",46,mouth shape k47_sitadasi_d on tongue,,100,weight,tongue mesh (female)
+Tongue,"(right, forward)",52,mouth shape k53_fera_a on tongue,,100,weight,tongue mesh (female)
+Tongue,"(right, forward)",54,mouth shape k55_name_a on tongue,,50,weight,tongue mesh (female)
+Tongue,"(right, forward)",55,mouth shape k56_name_b on tongue,,50,weight,tongue mesh (female)
+Tongue,"(right, forward, down)",34,mouth shape k37_sakebi_cl on tongue,,100,weight,tongue mesh (female)
+Tongue,"(right, forward, down)",46,mouth shape k47_sitadasi_d on tongue,,100,weight,tongue mesh (female)
+Tongue,"(right, forward, down)",52,mouth shape k53_fera_a on tongue,,100,weight,tongue mesh (female)
+Tongue,"(right, forward, down)",54,mouth shape k55_name_a on tongue,,100,weight,tongue mesh (female)
+Tongue,"(right, forward, down)",55,mouth shape k56_name_b on tongue,,100,weight,tongue mesh (female)
+Tongue,"(right, up)",46,mouth shape k47_sitadasi_d on tongue,,100,weight,tongue mesh (female)
+Tongue,(right),34,mouth shape k37_sakebi_cl on tongue,,50,weight,tongue mesh (female)
+Tongue,(right),46,mouth shape k47_sitadasi_d on tongue,,100,weight,tongue mesh (female)
+Tongue,(right),52,mouth shape k53_fera_a on tongue,,50,weight,tongue mesh (female)
+Tongue,(right),54,mouth shape k55_name_a on tongue,,50,weight,tongue mesh (female)
+Tongue,(right),55,mouth shape k56_name_b on tongue,,50,weight,tongue mesh (female)
+Tongue,"(right, down)",34,mouth shape k37_sakebi_cl on tongue,,100,weight,tongue mesh (female)
+Tongue,"(right, down)",46,mouth shape k47_sitadasi_d on tongue,,100,weight,tongue mesh (female)
+Tongue,"(right, down)",52,mouth shape k53_fera_a on tongue,,50,weight,tongue mesh (female)
+Tongue,"(right, down)",54,mouth shape k55_name_a on tongue,,100,weight,tongue mesh (female)
+Tongue,"(right, down)",55,mouth shape k56_name_b on tongue,,100,weight,tongue mesh (female)
+Tongue,"(right, back, up)",36,mouth shape k38_kuisibari_cl on tongue,,100,weight,tongue mesh (female)
+Tongue,"(right, back, up)",46,mouth shape k47_sitadasi_d on tongue,,50,weight,tongue mesh (female)
+Tongue,"(right, back, up)",52,mouth shape k53_fera_a on tongue,,0,weight,tongue mesh (female)
+Tongue,"(right, back)",34,mouth shape k37_sakebi_cl on tongue,,50,weight,tongue mesh (female)
+Tongue,"(right, back)",46,mouth shape k47_sitadasi_d on tongue,,100,weight,tongue mesh (female)
+Tongue,"(right, back)",52,mouth shape k53_fera_a on tongue,,0,weight,tongue mesh (female)
+Tongue,"(right, back)",54,mouth shape k55_name_a on tongue,,60,weight,tongue mesh (female)
+Tongue,"(right, back)",55,mouth shape k56_name_b on tongue,,70,weight,tongue mesh (female)
+Tongue,"(right, back, down)",34,mouth shape k37_sakebi_cl on tongue,,100,weight,tongue mesh (female)
+Tongue,"(right, back, down)",46,mouth shape k47_sitadasi_d on tongue,,100,weight,tongue mesh (female)
+Tongue,"(right, back, down)",52,mouth shape k53_fera_a on tongue,,0,weight,tongue mesh (female)
+Tongue,"(right, back, down)",54,mouth shape k55_name_a on tongue,,100,weight,tongue mesh (female)
+Tongue,"(right, back, down)",55,mouth shape k56_name_b on tongue,,100,weight,tongue mesh (female)
+Tongue,"(left, forward, up)",1,mouth shape k00_tehepero on tongue,,100,weight,tongue mesh (male: out)
+Tongue,"(left, forward)",1,mouth shape k00_tehepero on tongue,,100,weight,tongue mesh (male: out)
+Tongue,"(left, forward, down)",1,mouth shape k00_tehepero on tongue,,100,weight,tongue mesh (male: out)
+Tongue,"(forward, up)",1,mouth shape k00_tehepero on tongue,,100,weight,tongue mesh (male: out)
+Tongue,(forward),1,mouth shape k00_tehepero on tongue,,100,weight,tongue mesh (male: out)
+Tongue,"(forward, down)",1,mouth shape k00_tehepero on tongue,,100,weight,tongue mesh (male: out)
+Tongue,"(right, forward, up)",1,mouth shape k00_tehepero on tongue,,100,weight,tongue mesh (male: out)
+Tongue,"(right, forward)",1,mouth shape k00_tehepero on tongue,,100,weight,tongue mesh (male: out)
+Tongue,"(right, forward, down)",1,mouth shape k00_tehepero on tongue,,100,weight,tongue mesh (male: out)
+LipLow,down-up,,*_J_MouthLow move y,-0.004,0.004,units,lower lip
+LipLow,back-forward,,*_J_MouthLow move z,-0.003,0.003,units,lower lip
+MouthShift,right-left,,*_J_MouthMove move x,0.003,-0.003,units,whole mouth
+,,,*_J_MouthBase_s move x,0.003,-0.003,units,
+MouthShift,down-up,,*_J_MouthMove move y,-0.002,0.002,units,whole mouth
+,,,*_J_MouthBase_s move y,-0.002,0.002,units,
+MouthShift,back-forward,,*_J_MouthBase_s move z,-0.002,0.004,units,whole mouth
+,,,*_J_MouthMove move z,-0.004,0.002,units,
+Jaw,down-up,,*_J_ChinLow move y,-0.008,0.008,units,lower jaw
+Jaw,back-forward,,*_J_ChinLow move z,-0.005,0.005,units,lower jaw
+Chin,right-left,,*_J_Chin_rs move x,0.004,-0.004,units,chin
+Chin,down-up,,*_J_Chin_rs move y,-0.004,0.004,units,chin
+Chin,back-forward,,*_J_Chin_rs move z,-0.005,0.005,units,chin

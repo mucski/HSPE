@@ -1,3 +1,4 @@
+using System.Globalization;
 using System;
 using System.Collections.Generic;
 using System.Xml;
@@ -216,6 +217,7 @@ internal static class Program
     }
 
     private static bool Near(float a, float b) { return Math.Abs(a - b) < 0.0001f; }
+    private static bool Near(float a, float b, float tolerance) { return Math.Abs(a - b) < tolerance; }
 
     private static void TestPadWeights()
     {
@@ -345,17 +347,315 @@ internal static class Program
         FaceResult res = new FaceResult();
         FaceMix.Mix(r, "female", input, res);
         float w;
-        Check(res.Patterns.TryGetValue("mouth|k44_sitadasi_a", out w) && Math.Abs(w - 100f) < 0.01f, "drag down drives the pattern fully");
-        Check(res.Shapes.TryGetValue("tongue|bs07_sita.k55_name_a_sita", out w) && Math.Abs(w - 40f) < 0.01f, "half drag right drives the exact shape at half weight");
+        Check(res.AddPatterns.TryGetValue("mouth|k44_sitadasi_a", out w) && Math.Abs(w - 100f) < 0.01f, "drag down drives the pattern fully");
+        Check(res.AddShapes.TryGetValue("tongue|bs07_sita.k55_name_a_sita", out w) && Math.Abs(w - 40f) < 0.01f, "half drag right drives the exact shape at half weight");
+        Check(res.UsesMouth == false && res.Patterns.Count == 0, "point shapes add on top: they never take the mouth over");
         input.Drags["Tongue"] = new[] { -0.5f, 1f };
         res.Clear();
         FaceMix.Mix(r, "female", input, res);
-        Check(res.Patterns.ContainsKey("mouth|k44_sitadasi_a") == false && res.Shapes.ContainsKey("tongue|bs07_sita.k55_name_a_sita") == false, "opposite directions drive nothing");
+        Check(res.AddPatterns.ContainsKey("mouth|k44_sitadasi_a") == false && res.AddShapes.ContainsKey("tongue|bs07_sita.k55_name_a_sita") == false, "opposite directions drive nothing");
     }
 
-    private static int Main()
+    // profile (z) axis, other-bone axis lines, "side", "twin X same", colour / oval
+    private static void TestThreeAxisPoints()
     {
+        FaceRecipes r = FaceRecipes.Parse(
+            "[point MouthShift]\nbone *_J_MouthMove\nat 0.5 0.8\nside 0.17 0.80\nx pos -0.006 0 0\ny pos 0 0.004 0\nz pos 0 0 0.004 bone *_J_MouthBase_tr\n" +
+            "[point EyeL]\nbone *_J_eye_rs_L\nat 0.64 0.4\ntwin EyeR same\ncolor 3DD68C\nx rot 0 -20 0\n" +
+            "[point CornerL]\nbone *_J_Mouth_L\nat 0.6 0.72\nside 0.18 0.718 L\ntwin CornerR\nz pos 0 0 0.003\n" +
+            "[point Tongue]\nat 0.5 0.73\nshape oval\nz+ pattern mouth k44_sitadasi_a 100\n");
+        Check(r.Errors.Count == 0, "profile / twin / colour point lines parse");
+        FacePoint ms = r.Points[0], eye = r.Points[1], corner = r.Points[2], tongue = r.Points[3];
+        Check(ms.HasSide && Near(ms.SideX, 149.4f, 0.1f) && Near(ms.SideY, 804.9f, 0.1f) && ms.SideLabel == null, "older side line moved onto the new sketch");
+        Check(ms.Z != null && ms.Z.Bone == "*_J_MouthBase_tr" && ms.X.Bone == "*_J_MouthMove", "z line on another bone");
+        Check(eye.Twin == "EyeR" && eye.TwinSame && eye.Color == "#3DD68C", "twin same + colour");
+        Check(corner.SideLabel == "L" && corner.TwinSame == false, "side label");
+        Check(tongue.Oval && tongue.Shapes[0].Axis == 2 && tongue.Shapes[0].Sign == 1, "oval + z+ shape line");
+
+        FaceInput input = new FaceInput();
+        input.Drags["MouthShift"] = new[] { 0.5f, 0f, 1f };
+        input.Drags["Tongue"] = new[] { 0f, 0f, 0.5f };
+        input.Drags["CornerL"] = new[] { 0.2f, 0.3f }; // an older value: no z
+        FaceResult res = new FaceResult();
+        FaceMix.Mix(r, "female", input, res);
+        Check(Near(res.BonePos["*_J_MouthMove"].X, -0.003f) && res.BonePos["*_J_MouthMove"].Z == 0f, "x moves the point's own bone");
+        Check(Near(res.BonePos["*_J_MouthBase_tr"].Z, 0.004f), "z moves the bone its line names");
+        Check(res.BonePos.ContainsKey("*_J_Mouth_L") == false, "two-value drag: no z offset");
+        float w;
+        Check(res.AddPatterns.TryGetValue("mouth|k44_sitadasi_a", out w) && Near(w, 50f), "z+ shape at half drag");
+        float[] m = FaceMix.MirrorDrag(new[] { 0.5f, -1f, 0.25f });
+        Check(m[0] == -0.5f && m[1] == -1f && m[2] == 0.25f, "mirror flips x only, keeps z");
+        Check(FaceInput.Axis(new[] { 1f, 2f }, 2) == 0f && FaceInput.Full(new[] { 1f, 2f }).Length == 3, "old two-value drags read as z = 0");
+        FaceInput a = new FaceInput(), b = new FaceInput();
+        a.Drags["X"] = new[] { 0.1f, 0.2f };
+        b.Drags["X"] = new[] { 0.1f, 0.2f, 0f };
+        Check(a.Equals(b), "a two-value drag equals the same drag with z = 0");
+        b.Drags["X"][2] = 0.5f;
+        Check(a.Equals(b) == false && b.IsNeutral == false, "a z-only drag counts");
+    }
+
+    // sketch positions, colour names, tongue-only lines
+    private static void TestSketchLines()
+    {
+        FacePoint reach = FaceRecipes.Parse("[point T]\nfront 1 2\nreach 1.5 1.5 2\n").Points[0];
+        Check(reach.ReachX == 1.5f && reach.ReachY == 1.5f && reach.ReachZ == 2f, "reach line");
+        Check(FaceRecipes.Parse("[point T]\nreach 0 1 1\n").Errors.Count == 1, "reach must be above 0");
+        FaceRecipes r = FaceRecipes.Parse(
+            "[point CheekL]\nbone *_J_CheekUp_L\nfront 1162 532\nprofile 315 396 L\ncolor blue\ny pos 0 0.003 0\n" +
+            "[point Tongue]\nfront 850 702\ncolor purple\nshape oval\nz+ pattern mouth k44_sitadasi_a 100 only tongue\n" +
+            "[point Old]\nbone b\nat 0.5 0.547\n");
+        Check(r.Errors.Count == 0, "sketch point lines parse");
+        FacePoint cheek = r.Points[0], tongue = r.Points[1], old = r.Points[2];
+        Check(cheek.FrontX == 1162f && cheek.FrontY == 532f && cheek.SideX == 315f && cheek.SideY == 396f && cheek.SideLabel == "L", "front / profile in sketch pixels");
+        Check(cheek.Color == "#5B8CFF" && tongue.Color == "#B062D8", "colour names");
+        Check(Near(old.FrontX, 852f, 0.01f) && Near(old.FrontY, 508.5f, 0.01f), "an old 'at' lands on the new drawing (face centre)");
+        Check(tongue.Shapes[0].Line.Only == "tongue" && tongue.Shapes[0].Line.Key == "tongue@mouth|k44_sitadasi_a", "only <mesh> key");
+        FaceInput input = new FaceInput();
+        input.Drags["Tongue"] = new[] { 0f, 0f, 1f };
+        FaceResult res = new FaceResult();
+        FaceMix.Mix(r, "female", input, res);
+        float w;
+        Check(res.AddPatterns.TryGetValue("tongue@mouth|k44_sitadasi_a", out w) && Near(w, 100f) && res.AddPatterns.ContainsKey("mouth|k44_sitadasi_a") == false, "tongue-only shape is keyed to the tongue mesh");
+        Check(FaceRecipes.Parse("[point P]\ncolor bogus\n").Errors.Count == 1, "unknown colour name is an error");
+    }
+
+    // face_limits.csv
+    private static void TestLimitsSheet()
+    {
+        string recipes =
+            "[point BrowL]\nbone *_J_Mayu_L\nfront 1017 161\nx rot 0 0 -10\ny pos 0 0.004 0\n" +
+            "[point MouthShift]\nbone *_J_MouthMove\nfront 851 840\nx pos -0.006 0 0\nz pos 0 0 0.004 bone *_J_MouthBase_tr\n" +
+            "[point CheekR]\nbone *_J_CheekUp_R\nfront 545 535\nx- pattern mouth k39_fukure 100\n" +
+            "[point Tongue]\nfront 850 702\nx- pattern mouth k47_sitadasi_d 100 only tongue\nx+ pattern mouth k48_sitadasi_e 100 only tongue\n";
+        FaceRecipes a = FaceRecipes.Parse(recipes);
+        string sheet = FaceLimits.Write(a);
+        FaceRecipes b = FaceRecipes.Parse(recipes);
+        FaceLimits.Apply(b, sheet);
+        Check(b.Errors.Count == 0, "written sheet reads back without errors");
+        Check(b.Points.TrueForAll(p => p.FromLimits), "every point came from the sheet");
+        Random rnd = new Random(7);
+        bool same = true;
+        for (int i = 0; i < 200 && same; i++)
+        {
+            FaceInput input = new FaceInput();
+            foreach (FacePoint p in a.Points)
+                input.Drags[p.Name] = new[] { (float)(rnd.NextDouble() * 2 - 1), (float)(rnd.NextDouble() * 2 - 1), (float)(rnd.NextDouble() * 2 - 1) };
+            FaceResult ra = new FaceResult(), rb = new FaceResult();
+            FaceMix.Mix(a, "female", input, ra);
+            FaceMix.Mix(b, "female", input, rb);
+            same = SameResult(ra, rb);
+        }
+        Check(same, "sheet round trip mixes exactly like the recipe lines");
+        Check(sheet.Contains("BrowL,right-left,*_J_Mayu_L turn z,10,-10,degrees") && sheet.Contains("Tongue,right-left,mouth shape k47_sitadasi_d on tongue,100,0,weight")
+            && sheet.Contains("MouthShift,back-forward,*_J_MouthBase_tr move z,-0.004,0.004,units"), "sheet rows read as expected");
+
+        // asymmetric limits, semicolons + decimal commas, quotes, comments, unknown point
+        FaceRecipes c = FaceRecipes.Parse(recipes);
+        FaceLimits.Apply(c, "\uFEFF# note; with; semicolons\nPoint;Drag;Changes;Min;Max;Unit\n" +
+            "BrowL;down-up;*_J_Mayu_L move y;-0,001;0,006;units\n\"BrowL\";\"left-right\";\"*_J_Mayu_L turn z\";5;-20;degrees\n" +
+            "Nobody;down-up;*_J_X move y;1;1;units\nTongue;back-forward;mouth shape k44_sitadasi_a on tongue;0;80;weight\n");
+        Check(c.Errors.Count == 1 && c.Errors[0].Contains("Nobody"), "unknown point reported, the rest read");
+        FaceInput up = new FaceInput(), down = new FaceInput();
+        up.Drags["BrowL"] = new[] { 1f, 1f };
+        down.Drags["BrowL"] = new[] { -1f, -1f };
+        FaceResult ru = new FaceResult(), rd = new FaceResult();
+        FaceMix.Mix(c, "female", up, ru);
+        FaceMix.Mix(c, "female", down, rd);
+        Check(Near(ru.BonePos["*_J_Mayu_L"].Y, 0.006f) && Near(rd.BonePos["*_J_Mayu_L"].Y, -0.001f), "Min / Max apply to their own direction");
+        Check(Near(ru.BoneRot["*_J_Mayu_L"].Z, -20f) && Near(rd.BoneRot["*_J_Mayu_L"].Z, 5f), "turn limits per direction");
+        FaceInput t = new FaceInput();
+        t.Drags["Tongue"] = new[] { 1f, 0f, 0.5f };
+        FaceResult rt = new FaceResult();
+        FaceMix.Mix(c, "female", t, rt);
+        float w;
+        Check(rt.AddPatterns.TryGetValue("tongue@mouth|k44_sitadasi_a", out w) && Near(w, 40f) && rt.AddPatterns.Count == 1, "sheet replaces all of a point's lines");
+        Check(c.Points[1].FromLimits == false && c.Points[1].Lines.Count == 2, "points the sheet doesn't list keep their recipe lines");
+        Check(c.Points[0].Y != null && Near(c.Points[0].Y.Value.Y, 0.006f), "API axis line follows the sheet");
+
+        FaceRecipes d = FaceRecipes.Parse(recipes);
+        FaceLimits.Apply(d, "Point,Min,Max\nBrowL,1,2\n");
+        Check(d.Errors.Count == 1 && d.Points[0].FromLimits == false, "a sheet without the columns is rejected");
+    }
+
+    // rows that add to the row above, corner rows, the shipped sheet
+    private static void TestCornerSheet()
+    {
+        string recipes =
+            "[point MouthShift]\nbone *_J_MouthMove\nfront 851 840\nx pos -0.006 0 0\n" +
+            "[point Tongue]\nfront 850 702\nshape oval\nz+ pattern mouth k44_sitadasi_a 100 only tongue\n";
+        FaceRecipes r = FaceRecipes.Parse(recipes);
+        FaceLimits.Apply(r, "Point,Drag,HSPE Blend Shape Line,Changes,Min,Max,Unit,Notes,,\n" +
+            "MouthShift,right-left,,*_J_MouthMove move x,0.003,-0.003,units,whole mouth,,\n" +
+            ",,,*_J_MouthBase_s move x,0.002,-0.004,,,add this bone to point,\n" +
+            "Tongue,\"(left, forward, up)\",47,mouth shape k48_sitadasi_e on tongue,,100,weight,,,\n" +
+            "Tongue,(left),47,mouth shape k48_sitadasi_e on tongue,,50,weight,,,\n" +
+            "Tongue,(left),52,k53_fera_a,,40,weight,,,\n" +
+            "Tongue,\"(right, back, down)\",34,mouth shape k37_sakebi_cl on tongue,,100,weight,,,\n");
+        Check(r.Errors.Count == 0, "corner sheet reads (" + string.Join("; ", r.Errors.ToArray()) + ")");
+        FaceInput a = new FaceInput();
+        a.Drags["MouthShift"] = new[] { 1f, 0f };
+        FaceResult ra = new FaceResult();
+        FaceMix.Mix(r, "female", a, ra);
+        Check(Near(ra.BonePos["*_J_MouthMove"].X, -0.003f) && Near(ra.BonePos["*_J_MouthBase_s"].X, -0.004f), "a row with no point adds a bone to the row above");
+        FacePoint t = r.Points[1];
+        Check(t.Poses.Count == 3 && t.Shapes.Count == 0, "corner rows make corner shapes (and replace the recipe line)");
+        Func<float, float, float, string, float> at = (x, y, z, key) =>
+        {
+            FaceInput i = new FaceInput();
+            i.Drags["Tongue"] = new[] { x, y, z };
+            FaceResult res = new FaceResult();
+            FaceMix.Mix(r, "female", i, res);
+            float w;
+            return res.AddPatterns.TryGetValue(key, out w) ? w : 0f;
+        };
+        const string E = "tongue@mouth|k48_sitadasi_e", F = "mouth|k53_fera_a", S = "tongue@mouth|k37_sakebi_cl";
+        Check(Near(at(1f, 1f, 1f, E), 100f) && Near(at(1f, 0f, 0f, E), 50f) && Near(at(0f, 0f, 0f, E), 0f), "corner weights at the corners (left = her left = +x)");
+        Check(Near(at(1f, 1f, 0f, E), 0f), "a corner that doesn't list the shape is 0 there");
+        Check(Near(at(0.5f, 0f, 0f, E), 25f) && Near(at(1f, 0.5f, 0.5f, E), 0.25f * 50f + 0.25f * 100f), "blends in between (trilinear)");
+        Check(Near(at(1f, 0f, 0f, F), 40f) && Near(at(-1f, 0f, 0f, F), 0f), "a bare key = that mouth shape on every mesh");
+        Check(Near(at(-1f, -1f, -1f, S), 100f) && Near(at(1f, 1f, 1f, S), 0f), "right / back / down = -x / -y / -z");
+
+        // written sheet keeps the corners
+        string sheet = FaceLimits.Write(r);
+        FaceRecipes b = FaceRecipes.Parse(recipes);
+        FaceLimits.Apply(b, sheet);
+        Check(b.Errors.Count == 0 && Near(b.Points[1].Poses.Find(p => p.Line.Key == E).At[PoseShape.Node(1, 1, 1)], 100f), "corners survive writing the sheet");
+
+        FaceRecipes bad = FaceRecipes.Parse(recipes);
+        FaceLimits.Apply(bad, "Point,Drag,Changes,Min,Max\nTongue,(sideways),k53_fera_a,,10\n");
+        Check(bad.Errors.Count == 1, "an unreadable corner is reported");
+    }
+
+    // the user's copy in their number format; the default sheet under it; decimal commas anywhere
+    private static void TestLimitsLocale()
+    {
+        string recipes =
+            "[point BrowL]\nbone *_J_Mayu_L\nfront 1017 161\n" +
+            "[point BrowR]\nbone *_J_Mayu_R\nfront 682 161\n" +
+            "[point Tongue]\nfront 850 702\n";
+        string sheet = "# note one - no commas,,,,,\n# note two; with semicolons,,,,,\nPoint,Drag,Changes,Min,Max,Unit\n" +
+            "BrowL,down-up,*_J_Mayu_L move y,-0.001,0.006,units\nBrowL,right-left,*_J_Mayu_L turn z,10,-10,degrees\n" +
+            "BrowR,down-up,*_J_Mayu_R move y,-0.002,0.004,units\n" +
+            "Tongue,\"(left, forward, up)\",mouth shape k48_sitadasi_e on tongue,,100,weight\n";
+        string de = FaceLimits.ForLocale(sheet, new CultureInfo("de-DE"));
+        Check(de.Contains("BrowL;down-up;*_J_Mayu_L move y;-0,001;0,006;units") && de.Contains("Tongue;(left, forward, up);mouth shape k48_sitadasi_e on tongue;;100;weight")
+            && de.Contains("# note one - no commas;;;;;") && de.Contains("\n# note two, with semicolons;;;;;"), "German copy: ';' columns and decimal commas, text cells as they were");
+        Check(FaceLimits.ForLocale(sheet, new CultureInfo("en-US")) == sheet, "English copy: unchanged");
+        Check(FaceLimits.ForLocale(de, new CultureInfo("de-DE")) == de, "a semicolon sheet is not converted twice");
+
+        FaceRecipes a = FaceRecipes.Parse(recipes), b = FaceRecipes.Parse(recipes);
+        FaceLimits.Apply(a, sheet);
+        FaceLimits.Apply(b, de);
+        Check(a.Errors.Count == 0 && b.Errors.Count == 0, "both copies read (" + string.Join("; ", b.Errors.ToArray()) + ")");
+        FaceInput input = new FaceInput();
+        input.Drags["BrowL"] = new[] { 0.3f, 0.8f, 0f };
+        input.Drags["BrowR"] = new[] { 0f, -0.5f, 0f };
+        input.Drags["Tongue"] = new[] { 1f, 1f, 1f };
+        FaceResult ra = new FaceResult(), rb = new FaceResult();
+        FaceMix.Mix(a, "female", input, ra);
+        FaceMix.Mix(b, "female", input, rb);
+        Check(SameResult(ra, rb) && ra.AddPatterns.Count == 1, "the German copy moves the face exactly like the default");
+
+        // Excel's "sep=" row, a quoted decimal comma in a comma sheet, a tab sheet with decimal commas
+        FaceRecipes c = FaceRecipes.Parse(recipes);
+        FaceLimits.Apply(c, "sep=,\nPoint,Drag,Changes,Min,Max\nBrowL,down-up,*_J_Mayu_L move y,\"-0,001\",\"0,006\"\n");
+        FaceRecipes t = FaceRecipes.Parse(recipes);
+        FaceLimits.Apply(t, "Point\tDrag\tChanges\tMin\tMax\nBrowL\tdown-up\t*_J_Mayu_L move y\t-0,001\t0,006\n");
+        Check(c.Errors.Count == 0 && Near(c.Points[0].Lines[0].Pos.Y, 0.006f) && Near(c.Points[0].Lines[0].Neg.Y, -0.001f), "sep= row skipped, quoted decimal commas read");
+        Check(t.Errors.Count == 0 && Near(t.Points[0].Lines[0].Pos.Y, 0.006f), "tab sheet with decimal commas reads");
+        float f;
+        Check(FaceRecipes.TryFloat("0,25", out f) && Near(f, 0.25f), "decimal comma accepted");
+        Check(FaceRecipes.TryFloat("1,000.5", out f) == false && FaceRecipes.TryFloat("1,2,3", out f) == false, "ambiguous numbers rejected");
+
+        // the user's copy over the default: a point it lists replaces the default's lines, the others stay
+        FaceRecipes l = FaceRecipes.Parse(recipes);
+        FaceLimits.Apply(l, sheet, "Plugins\\HSPE\\face_limits.csv");
+        FaceLimits.Apply(l, "Point;Drag;Changes;Min;Max\nBrowL;down-up;*_J_Mayu_L move y;-0,01;0,02\nGone;down-up;*_J_X move y;1;1\n", "UserData\\HSPE\\Face\\face_limits.csv");
+        FacePoint bl = l.Points[0], br = l.Points[1];
+        Check(bl.Lines.Count == 1 && Near(bl.Lines[0].Pos.Y, 0.02f), "the user's rows replace the default's for that point (its turn row is gone too)");
+        Check(br.Lines.Count == 1 && Near(br.Lines[0].Pos.Y, 0.004f) && l.Points[2].Poses.Count == 1, "points the user's copy doesn't list keep the default's");
+        Check(l.Errors.Count == 1 && l.Errors[0].StartsWith("UserData\\HSPE\\Face\\face_limits.csv line 3") && l.Errors[0].Contains("update"), "errors name the file they are in");
+    }
+
+    /// <summary>The shipped face_recipes.txt + face_limits.csv read without errors (run from the project folder).</summary>
+    private static void TestShippedFiles()
+    {
+        if (System.IO.File.Exists("Data/face_recipes.txt") == false || System.IO.File.Exists("Data/face_limits.csv") == false)
+            return;
+        FaceRecipes r = FaceRecipes.Parse(System.IO.File.ReadAllText("Data/face_recipes.txt"));
+        FaceLimits.Apply(r, System.IO.File.ReadAllText("Data/face_limits.csv"));
+        Check(r.Errors.Count == 0, "shipped recipes + limits read (" + string.Join("; ", r.Errors.ToArray()) + ")");
+        FacePoint t = r.Points.Find(p => p.Name == "Tongue");
+        Check(t != null && t.FromLimits && t.Poses.Count == 12 && t.ReachZ == 2f, "shipped tongue: 11 female shapes + the male one, twice the in-out travel");
+        FacePoint m = r.Points.Find(p => p.Name == "MouthShift");
+        Check(m.Lines.Count == 6, "shipped MouthShift moves two bones on each axis");
+        // one source - the shipped recipes place the dots only, every point's moves come from the sheet
+        FaceRecipes bare = FaceRecipes.Parse(System.IO.File.ReadAllText("Data/face_recipes.txt"));
+        Check(bare.Points.TrueForAll(p => p.Lines.Count == 0 && p.Shapes.Count == 0 && p.Poses.Count == 0 && p.X == null && p.Y == null && p.Z == null), "shipped recipes have no move lines");
+        Check(r.Points.TrueForAll(p => p.FromLimits), "the shipped sheet lists every shipped point");
+    }
+
+    private static bool SameResult(FaceResult a, FaceResult b)
+    {
+        if (a.BonePos.Count != b.BonePos.Count || a.BoneRot.Count != b.BoneRot.Count || a.AddPatterns.Count != b.AddPatterns.Count)
+            return false;
+        foreach (var p in a.BonePos)
+        {
+            V3 v;
+            if (b.BonePos.TryGetValue(p.Key, out v) == false || Near(v.X, p.Value.X) == false || Near(v.Y, p.Value.Y) == false || Near(v.Z, p.Value.Z) == false)
+                return false;
+        }
+        foreach (var p in a.BoneRot)
+        {
+            V3 v;
+            if (b.BoneRot.TryGetValue(p.Key, out v) == false || Near(v.X, p.Value.X) == false || Near(v.Y, p.Value.Y) == false || Near(v.Z, p.Value.Z) == false)
+                return false;
+        }
+        foreach (var p in a.AddPatterns)
+        {
+            float w;
+            if (b.AddPatterns.TryGetValue(p.Key, out w) == false || Near(w, p.Value) == false)
+                return false;
+        }
+        return true;
+    }
+
+    private static int Main(string[] args)
+    {
+        // tool: Tests.exe --write-limits <face_recipes.txt> <face_limits.csv> (the shipped sheet, from the recipe lines)
+        if (args.Length == 3 && args[0] == "--write-limits")
+        {
+            FaceRecipes r = FaceRecipes.Parse(System.IO.File.ReadAllText(args[1]));
+            // the recipes no longer carry the moves - rewrite the existing sheet (normalised) when there is one
+            if (System.IO.File.Exists(args[2]))
+                FaceLimits.Apply(r, System.IO.File.ReadAllText(args[2]));
+            foreach (string e in r.Errors)
+                Console.WriteLine("recipe error: " + e);
+            System.IO.File.WriteAllText(args[2], FaceLimits.Write(r).Replace("\n", "\r\n"));
+            FaceRecipes back = FaceRecipes.Parse(System.IO.File.ReadAllText(args[1]));
+            FaceLimits.Apply(back, System.IO.File.ReadAllText(args[2]));
+            Console.WriteLine("wrote " + args[2] + " (" + back.Errors.Count + " errors reading it back)");
+            return r.Errors.Count + back.Errors.Count;
+        }
+        // tool: Tests.exe --check <face_recipes.txt> <face_limits.csv> (lists what the plugin would complain about)
+        if (args.Length == 3 && args[0] == "--check")
+        {
+            FaceRecipes r = FaceRecipes.Parse(System.IO.File.ReadAllText(args[1]));
+            FaceLimits.Apply(r, System.IO.File.ReadAllText(args[2]));
+            foreach (string e in r.Errors)
+                Console.WriteLine(e);
+            foreach (FacePoint p in r.Points)
+                if (p.FromLimits)
+                    Console.WriteLine(p.Name + ": " + p.Lines.Count + " bone lines, " + p.Shapes.Count + " shapes, " + p.Poses.Count + " corner shapes");
+            return r.Errors.Count;
+        }
+        TestSketchLines();
+        TestLimitsSheet();
+        TestCornerSheet();
+        TestLimitsLocale();
+        TestShippedFiles();
         TestPointShapeLines();
+        TestThreeAxisPoints();
         TestPoseIsOptIn();
         TestCaptureKeepsOnlySelectedModules();
         TestCaptureWithoutBonesDropsSwitches();
@@ -370,6 +670,8 @@ internal static class Program
         TestPadWeights();
         TestMix();
         TestOpenClose();
+        DragVersionTests.Run(Check);
+        FaceStateTests.Run(Check);
         Console.WriteLine(_passed + " passed, " + _failed + " failed");
         return _failed == 0 ? 0 : 1;
     }

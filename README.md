@@ -14,18 +14,60 @@ bone-presets fork next to this one): this version replaces both.
 | File | What it is |
 |---|---|
 | `HSPENeo.dll` | the plugin (same name as the original) |
-| `HSUIKit.dll` | the UI library the new windows are built with - [HSUIKit](https://github.com/mucski/HSUIKit), **1.3.0 or newer** (an older one shows a red notice and the original windows) |
+| `HSUIKit.dll` | the UI library the new windows are built with - [HSUIKit](https://github.com/mucski/HSUIKit), **1.8.1 or newer** (an older one shows a red notice and the original windows) |
 | `HSPE\face_recipes.txt` | what each mood, vowel and face point does (plain text, editable) |
 | `HSPE\face_presets\*.xml` | the 10 default face presets |
+| `HSPE\face_limits.csv` | the default drag point limits (your copy goes to `UserData\HSPE\Face\`) |
 
 Also needed, already part of every Honey Select plugin setup (the original HSPE needs them too): `0Harmony.dll` and
 `HSExtSave.dll` in `Plugins`.
 
-Everything you save goes to `UserData\HSPE\` (pose presets, face presets, face-point pins); bone presets go to
+Everything you save goes to `UserData\HSPE\` (pose presets, face presets, face-point pins, your face_limits.csv); bone presets go to
 `Plugins\HSPE\BonePresets\`, as in the 2.15.0 fork, so its presets keep working. Your old HSPE settings
 (`Plugins\HSPE\configNEO.xml`, blend-shape presets, bone aliases, shortcuts) are used as they are.
 
 To get Joan's original windows back: small window → Options → turn off **New HSPE window**, restart Studio.
+
+## New in 2.19.0
+
+- **Non-destructive Face window.** Values set on the Blend Shapes or Bones pages are no longer lost under the face.
+  When you edit in the Face window on top of such an edit, it becomes the face's starting point (captured once,
+  saved with the face) and comes back when you reset the point, the mood or the sliders. Faces from older scenes
+  and Timeline playback start from the rest pose as before and never pick up other tracks' values, so they play
+  the same wherever playback starts. Drag-point shapes add on top instead of resetting the whole mouth.
+- **Old faces look the same.** Faces saved by HSPE 2.18 and older (scenes, face presets, Face track keys) keep
+  exactly the drag point moves they had in 2.18, also after you save the scene again; the new limits below apply to
+  faces made with 2.19. A face keeps its version while you edit it, and takes the new limits once you reset its
+  points. Directions 2.18's points didn't have (forward / back, the upper eyelids' left / right) use the new limits
+  on an old face too, on top of its old moves. A Face track with keys of both kinds blends smoothly between them.
+  As in 2.18, playing a Face track of old keys drops Bones page edits on the bones it moves.
+- **Going back to 2.18.** HSPE 2.18 opens scenes and presets saved by 2.19, but may show faces made with 2.19
+  differently: it uses its own moves for the points it knows, and leaves out the new points and any point that was
+  moved forward or back.
+- **New face sketch and more points.** Front and profile view, drawn as large as the panel allows with every dot
+  inside at a full drag. New: lower eyelids, eye direction, lower cheeks, chin and the
+  tongue; the profile view moves lips, mouth corners, cheeks, the whole mouth, chin, jaw and tongue forward and
+  back. L / R tags on both views.
+- **Drag point limits sheet.** More (...) > Edit drag point limits opens your copy,
+  `UserData\HSPE\Face\face_limits.csv` (made from the default in `Plugins\HSPE\` when you first pick it, with `;` columns
+  and decimal commas on PCs whose Excel expects them; updates never overwrite it, and points it doesn't list - new
+  ones - come from the default). It is the only place that says how far every point moves each bone axis or blend
+  shape (`face_recipes.txt` only places the dots): Min (full drag to her right / down / back) and Max (to her
+  left / up / forward). Rows without a Point add another bone; corner rows such as `(left, forward, up)` set
+  shapes per corner of the drag box and blend them in between (the tongue, on the tongue mesh only). Save as CSV,
+  then More > Reload recipes + limits. Delete your copy to go back to the default.
+- **Buttons.** "Reset points", "Reset mood" and "Apply to character" (keep the face as ordinary HSPE edits). Resets,
+  like any face edit, ask (More > "Ask before overwriting changes made elsewhere", on by default) "Face changed elsewhere" first when something else changed the face; the question is
+  asked once, and "Overwrite" carries out what you clicked. Undo sits left of redo.
+- **Game controls** side panel with Studio's own eye / mouth pattern (click the number to type one), open sliders,
+  blink and lip sync; greyed out for the part the Face window is holding, hidden while the window is collapsed. The
+  window fits large HSUIKit UI scales (`uiScale` in `Plugins\hsuikit\theme.txt`).
+- **Toolbar button and shortcuts.** A Face window button next to HSPE's (`modprefs.ini` `[HSPE] FaceToolbarButton=0` hides it).
+  The HSPE window's Options set Advanced window and Face window shortcuts (off until you set them, e.g. Ctrl+U and
+  Ctrl+Shift+U); they are kept in `configNEO.xml` with the window key. HSUIKit 1.8.1 or newer is needed.
+- Install `face_recipes.txt` and `face_limits.csv` (the default sheet) to `Plugins\HSPE\` together with the DLL.
+
+The Face window features were contributed by **EroGraphy**.
 
 ## New in 2.18.0
 
@@ -141,6 +183,10 @@ original bugs: Dirty Scale with symmetry / children copied the selected bone's s
 an object could copy the wrong bone edits if the source changed in the same frame.
 
 Face window fixes in 2.18.0 (teeth and tongue on every head, late head loads, Overwrite): **EroGraphy**.
+
+Face window features in 2.19.0 (the face sketch and icon, the new drag points and profile view, the drag point limits
+sheet, the non-destructive base, Reset / Apply buttons, Game controls panel, toolbar button and shortcuts):
+**EroGraphy**.
 
 ## Building
 

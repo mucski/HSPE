@@ -50,6 +50,13 @@
     <EmbeddedResource Include="Upstream\HSPE\Resources\hsperesources.unity3d">
       <LogicalName>HSPE.Resources.HSPEResources.unity3d</LogicalName>
     </EmbeddedResource>
+    <!-- Face window: its sketch and toolbar icon (FaceDiagram.SketchSprite / FaceToolbar load them by these names) -->
+    <EmbeddedResource Include="Kit\Face\Art\face_sketch.png">
+      <LogicalName>HSPE.Face.Sketch.png</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Kit\Face\Art\face_icon.png">
+      <LogicalName>HSPE.Face.Icon.png</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 
   <Import Project="Upstream\ToolBox_Shared\ToolBox_Shared.projitems" Label="Shared" />
@@ -66,6 +73,7 @@
   <Target Name="CopyToPlugins" AfterTargets="Build">
     <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll" DestinationFolder="$(DeployDir)" ContinueOnError="true" />
     <Copy SourceFiles="Data\face_recipes.txt" DestinationFolder="$(DeployDir)\HSPE" ContinueOnError="true" />
+    <Copy SourceFiles="Data\face_limits.csv" DestinationFolder="$(DeployDir)\HSPE" ContinueOnError="true" />
     <ItemGroup>
       <FacePresetFiles Include="Data\face_presets\*.xml" />
     </ItemGroup>

@@ -9,12 +9,17 @@ namespace HSPE.Kit.Face
         public readonly HashSet<string> MouthShapes = new HashSet<string>();                  // Shapes keys that belong to the mouth
         public readonly Dictionary<string, V3> BonePos = new Dictionary<string, V3>();        // bone pattern -> local position offset
         public readonly Dictionary<string, V3> BoneRot = new Dictionary<string, V3>();        // bone pattern -> local euler offset
+        // drag-point shapes (cheek puff, tongue) ADD to whatever the shape already shows; they never take a part over
+        public readonly Dictionary<string, float> AddPatterns = new Dictionary<string, float>(); // "part|key" -> weight added
+        public readonly Dictionary<string, float> AddShapes = new Dictionary<string, float>();   // "mesh|exact name" -> weight added
         public bool UsesBrows, UsesEyes, UsesMouth; // a part the mix drives: its other keys get zeroed
 
         public void Clear()
         {
             Patterns.Clear();
             Shapes.Clear();
+            AddPatterns.Clear();
+            AddShapes.Clear();
             MouthShapes.Clear();
             BonePos.Clear();
             BoneRot.Clear();
@@ -34,7 +39,27 @@ namespace HSPE.Kit.Face
         public string Vowel;         // null = none
         public float EyeOpen = 1f;   // 1 = as the mood has them .. 0 = closed (Studio's eye slider can't reach held shapes)
         public float MouthOpen;      // 0 = as the mood has it .. 1 = open (same for Studio's mouth slider)
-        public Dictionary<string, float[]> Drags = new Dictionary<string, float[]>(); // point -> {dx, dy}, -1..1
+        public Dictionary<string, float[]> Drags = new Dictionary<string, float[]>(); // point -> {dx, dy, dz}, -1..1 (old data: {dx, dy})
+
+        /// <summary>What the drags mean. Legacy (1) = the points as HSPE 2.18 moved them (FaceLegacy): face data saved
+        /// without a "dragVersion" mark. Current (2) = face_recipes.txt / face_limits.csv. New faces are Current; a
+        /// face keeps its version while it is edited, and becomes Current once its drags are reset or, when it has
+        /// none (a 2.18 mood), at its first drag.</summary>
+        public int DragVersion = Current;
+        public const int Legacy = 1, Current = 2;
+
+        /// <summary>Drags with the OTHER meaning; they add to Drags. Used while a Face track blends a key of each
+        /// version (the two cross-fade instead of switching meaning halfway), and for what the user drags on a Legacy
+        /// face along an axis 2.18's point didn't have (Set). Empty otherwise.</summary>
+        public Dictionary<string, float[]> OtherDrags = new Dictionary<string, float[]>();
+
+        /// <summary>One axis of a drag value (0 when the array is shorter: older data has no z).</summary>
+        public static float Axis(float[] d, int i) { return d != null && i < d.Length ? d[i] : 0f; }
+
+        /// <summary>A drag array with all three axes (copies; never returns the caller's array).</summary>
+        public static float[] Full(float[] d) { return new[] { Axis(d, 0), Axis(d, 1), Axis(d, 2) }; }
+
+        public static bool IsZero(float[] d) { return Axis(d, 0) == 0f && Axis(d, 1) == 0f && Axis(d, 2) == 0f; }
         public List<FacePoint> ExtraPoints = new List<FacePoint>(); // runtime points for bones the recipes don't know (not saved)
 
         public bool IsNeutral
@@ -43,11 +68,80 @@ namespace HSPE.Kit.Face
             {
                 if (Radius > 0f || Vowel != null || EyeOpen < 1f || MouthOpen > 0f)
                     return false;
-                foreach (KeyValuePair<string, float[]> p in Drags)
-                    if (p.Value != null && (p.Value[0] != 0f || p.Value[1] != 0f))
-                        return false;
-                return true;
+                return NoDrags(Drags) && NoDrags(OtherDrags);
             }
+        }
+
+        /// <summary>True when no drag of the dictionary moves its point.</summary>
+        public static bool NoDrags(Dictionary<string, float[]> drags)
+        {
+            foreach (KeyValuePair<string, float[]> p in drags)
+                if (p.Value != null && IsZero(p.Value) == false)
+                    return false;
+            return true;
+        }
+
+        public bool HasDrags { get { return Drags.Count != 0 || OtherDrags.Count != 0; } }
+
+        /// <summary>The meaning a drag made now gets (Set): a face without drags has none to keep.</summary>
+        public int EditVersion { get { return NoDrags(Drags) && NoDrags(OtherDrags) ? Current : DragVersion; } }
+
+        /// <summary>True when the face plays by 2.18's rules alone (FaceApplier).</summary>
+        public bool Plays218 { get { return DragVersion == Legacy && NoDrags(OtherDrags); } }
+
+        private static int Other(int version) { return version == Legacy ? Current : Legacy; }
+
+        /// <summary>One axis of a point as the face shows it, both meanings together: where its dot is. A value 2.18
+        /// saved on an axis that moved nothing there (the upper lids' left / right) reads 0.</summary>
+        public float Get(string point, int axis)
+        {
+            return Shown(Drags, DragVersion, point, axis) + Shown(OtherDrags, Other(DragVersion), point, axis);
+        }
+
+        private static float Shown(Dictionary<string, float[]> drags, int version, string point, int axis)
+        {
+            float[] d;
+            if (drags.Count == 0 || drags.TryGetValue(point, out d) == false)
+                return 0f;
+            return version == Legacy && FaceLegacy.Moves(point, axis) == false ? 0f : Axis(d, axis);
+        }
+
+        /// <summary>
+        /// The user (or the API) drags one axis of a point to v. The face keeps its version; an axis 2.18's point
+        /// didn't have moves by the current limits, on top of the 2.18 drags. A face without drags takes the
+        /// current meaning first.
+        /// </summary>
+        public void Set(string point, int axis, float v)
+        {
+            if (DragVersion != EditVersion)
+                ClearDrags();
+            bool swap = DragVersion == Legacy && FaceLegacy.Moves(point, axis) == false;
+            Dictionary<string, float[]> into = swap ? OtherDrags : Drags, rest = swap ? Drags : OtherDrags;
+            v -= Shown(rest, swap ? DragVersion : Other(DragVersion), point, axis);
+            v = v < -1f ? -1f : v > 1f ? 1f : v;
+            float[] d;
+            if (into.TryGetValue(point, out d) == false || d == null || d.Length < 3)
+            {
+                if (v == 0f && d == null)
+                    return;
+                into[point] = d = Full(d);
+            }
+            d[axis] = v;
+        }
+
+        /// <summary>One point back to the middle.</summary>
+        public void ResetPoint(string point)
+        {
+            Drags.Remove(point);
+            OtherDrags.Remove(point);
+        }
+
+        /// <summary>Clears every drag; the face then takes the current meaning (nothing it shows depends on it).</summary>
+        public void ClearDrags()
+        {
+            Drags.Clear();
+            OtherDrags.Clear();
+            DragVersion = Current;
         }
 
         /// <summary>
@@ -65,23 +159,20 @@ namespace HSPE.Kit.Face
                 return false;
             if (Radius > 0.0001f && Near(Angle, o.Angle) == false)
                 return false; // the angle means nothing at the centre
-            return SameDrags(this, o) && SameDrags(o, this);
+            if (DragVersion != o.DragVersion && (NoDrags(Drags) == false || NoDrags(o.Drags) == false))
+                return false; // the same numbers move the points differently
+            return SameDrags(Drags, o.Drags) && SameDrags(o.Drags, Drags) && SameDrags(OtherDrags, o.OtherDrags) && SameDrags(o.OtherDrags, OtherDrags);
         }
 
-        private static bool SameDrags(FaceInput a, FaceInput b)
+        private static bool SameDrags(Dictionary<string, float[]> a, Dictionary<string, float[]> b)
         {
-            foreach (KeyValuePair<string, float[]> p in a.Drags)
+            foreach (KeyValuePair<string, float[]> p in a)
             {
                 float[] d;
-                float bx = 0f, by = 0f;
-                if (b.Drags.TryGetValue(p.Key, out d) && d != null)
-                {
-                    bx = d[0];
-                    by = d[1];
-                }
-                float ax = p.Value != null ? p.Value[0] : 0f, ay = p.Value != null ? p.Value[1] : 0f;
-                if (Near(ax, bx) == false || Near(ay, by) == false)
-                    return false;
+                b.TryGetValue(p.Key, out d);
+                for (int i = 0; i < 3; i++)
+                    if (Near(Axis(p.Value, i), Axis(d, i)) == false)
+                        return false;
             }
             return true;
         }
@@ -109,10 +200,17 @@ namespace HSPE.Kit.Face
             Vowel = o.Vowel;
             EyeOpen = o.EyeOpen;
             MouthOpen = o.MouthOpen;
-            Drags.Clear();
-            foreach (KeyValuePair<string, float[]> p in o.Drags)
+            DragVersion = o.DragVersion;
+            CopyDrags(o.Drags, Drags);
+            CopyDrags(o.OtherDrags, OtherDrags);
+        }
+
+        private static void CopyDrags(Dictionary<string, float[]> from, Dictionary<string, float[]> to)
+        {
+            to.Clear();
+            foreach (KeyValuePair<string, float[]> p in from)
                 if (p.Value != null)
-                    Drags[p.Key] = new[] { p.Value[0], p.Value[1] };
+                    to[p.Key] = Full(p.Value);
         }
     }
 
@@ -231,8 +329,14 @@ namespace HSPE.Kit.Face
                 Shift(into, "mouth|", open, true, known, FaceRecipes.ForSex(r.Opened, sex), FacePart.Mouth);
             }
 
-            AddDrags(r.Points, input, into);
-            AddDrags(input.ExtraPoints, input, into);
+            AddDrags(r.Points, input.Drags, input.DragVersion, into);
+            AddDrags(input.ExtraPoints, input.Drags, input.DragVersion, into);
+            if (FaceInput.NoDrags(input.OtherDrags) == false)
+            {
+                int other = input.DragVersion == FaceInput.Legacy ? FaceInput.Current : FaceInput.Legacy;
+                AddDrags(r.Points, input.OtherDrags, other, into);
+                AddDrags(input.ExtraPoints, input.OtherDrags, other, into);
+            }
         }
 
         /// <summary>
@@ -326,27 +430,119 @@ namespace HSPE.Kit.Face
 
         private static float Clamp01(float v) { return v < 0f ? 0f : v > 1f ? 1f : v; }
 
-        private static void AddDrags(List<FacePoint> points, FaceInput input, FaceResult into)
+        /// <summary>
+        /// The drag points' offsets. Legacy drags (face data from HSPE 2.18 and older): every point 2.18 had moves
+        /// exactly as it did there (FaceLegacy's lines; its shapes take their part over, like the mood's), extra bone
+        /// points too; points 2.18 didn't have use their current lines.
+        /// </summary>
+        private static void AddDrags(List<FacePoint> points, Dictionary<string, float[]> drags, int version, FaceResult into)
         {
+            if (drags.Count == 0)
+                return;
             foreach (FacePoint p in points)
             {
                 float[] d;
-                if (input.Drags.TryGetValue(p.Name, out d) == false || d == null)
+                if (drags.TryGetValue(p.Name, out d) == false || d == null)
                     continue;
-                if (p.Bone != null)
+                if (version == FaceInput.Legacy)
                 {
-                    if (p.X != null && d[0] != 0f)
-                        AddBone(p.X.Rotation ? into.BoneRot : into.BonePos, p.Bone, p.X.Value * d[0]);
-                    if (p.Y != null && d[1] != 0f)
-                        AddBone(p.Y.Rotation ? into.BoneRot : into.BonePos, p.Bone, p.Y.Value * d[1]);
+                    FacePoint old = FaceLegacy.Find(p.Name);
+                    if (old == null && p.Name.StartsWith("x:", System.StringComparison.Ordinal))
+                        old = p; // an extra bone point: 2.18 moved it with its x / y lines the same way
+                    if (old != null)
+                    {
+                        AddDrag218(old, d, into);
+                        continue;
+                    }
                 }
-                foreach (PointShape s in p.Shapes)
+                AddDrag(p, d, into);
+            }
+        }
+
+        /// <summary>One point exactly as HSPE 2.18 mixed it: x / y lines times the drag, shapes for one direction.</summary>
+        private static void AddDrag218(FacePoint p, float[] d, FaceResult into)
+        {
+            float x = FaceInput.Axis(d, 0), y = FaceInput.Axis(d, 1);
+            if (p.Bone != null)
+            {
+                if (p.X != null && x != 0f)
+                    AddBone(p.X.Rotation ? into.BoneRot : into.BonePos, p.Bone, p.X.Value * x);
+                if (p.Y != null && y != 0f)
+                    AddBone(p.Y.Rotation ? into.BoneRot : into.BonePos, p.Bone, p.Y.Value * y);
+            }
+            foreach (PointShape s in p.Shapes)
+            {
+                float amount = (s.Axis == 0 ? x : s.Axis == 1 ? y : 0f) * s.Sign;
+                if (amount > 0f)
+                    AddShape(s.Line, amount > 1f ? 1f : amount, into);
+            }
+        }
+
+        /// <summary>One point with its current lines (face_recipes.txt / face_limits.csv).</summary>
+        private static void AddDrag(FacePoint p, float[] d, FaceResult into)
+        {
+            if (p.Lines.Count == 0)
+                p.LinesFromAxes();
+            foreach (AxisLine line in p.Lines)
+                AddAxis(p, line, FaceInput.Axis(d, line.Axis), into);
+            foreach (PointShape s in p.Shapes)
+            {
+                float amount = FaceInput.Axis(d, s.Axis) * s.Sign;
+                if (amount > 0f)
                 {
-                    float amount = d[s.Axis] * s.Sign;
-                    if (amount > 0f)
-                        AddShape(s.Line, amount > 1f ? 1f : amount, into);
+                    // additive: no Use() - the part's other shapes stay as they are
+                    Dictionary<string, float> dict = s.Line.Mesh == null ? into.AddPatterns : into.AddShapes;
+                    float old;
+                    dict.TryGetValue(s.Line.Key, out old);
+                    dict[s.Line.Key] = old + s.Line.Weight * (amount > 1f ? 1f : amount);
                 }
             }
+            // shapes set per corner of the drag box, blended for where the dot is
+            foreach (PoseShape s in p.Poses)
+            {
+                float w = s.Weight(FaceInput.Axis(d, 0), FaceInput.Axis(d, 1), FaceInput.Axis(d, 2));
+                if (w == 0f)
+                    continue;
+                Dictionary<string, float> dict = s.Line.Mesh == null ? into.AddPatterns : into.AddShapes;
+                float old;
+                dict.TryGetValue(s.Line.Key, out old);
+                dict[s.Line.Key] = old + w;
+            }
+        }
+
+        /// <summary>The bone line a drag along x (0) / y (1) of this face's point follows now, or null.</summary>
+        public static BoneLine LineFor(FacePoint p, int axis, FaceInput input)
+        {
+            if (input.EditVersion == FaceInput.Legacy && FaceLegacy.Moves(p.Name, axis))
+                p = FaceLegacy.Find(p.Name) ?? p;
+            return axis == 0 ? p.X : axis == 1 ? p.Y : p.Z;
+        }
+
+        /// <summary>
+        /// FaceApi's x for a right-side point ("...R") is turned around when the same x would slide both twins the same
+        /// way: for API users the same x on a point and its twin is a mirrored move, as the mouth corners had it in 2.18.
+        /// Only x axes that move a bone; turning ones (brows, lids) have the same x on both sides, as in 2.18.
+        /// </summary>
+        public static bool ApiFlipsX(FacePoint p, FacePoint twin, FaceInput input)
+        {
+            if (p == null || twin == null || p.TwinSame || p.Name.EndsWith("R", System.StringComparison.Ordinal) == false)
+                return false;
+            BoneLine a = LineFor(p, 0, input), b = LineFor(twin, 0, input);
+            return a != null && b != null && a.Rotation == false && b.Rotation == false && a.Value.X * b.Value.X > 0f;
+        }
+
+        /// <summary>One axis line of a point: its own bone, or the bone the line names ("... bone *_J_X"). A
+        /// drag left / down / back scales the line's Neg offset, right / up / forward its Pos offset.</summary>
+        private static void AddAxis(FacePoint p, AxisLine line, float amount, FaceResult into)
+        {
+            if (line == null || amount == 0f)
+                return;
+            string bone = line.Bone ?? p.Bone;
+            if (bone == null)
+                return;
+            if (amount > 1f) amount = 1f; else if (amount < -1f) amount = -1f;
+            V3 v = amount > 0f ? line.Pos * amount : line.Neg * -amount;
+            AddBone(line.Rotation ? into.BoneRot : into.BonePos, bone, v);
         }
 
         private static void Add(FaceEntry e, float w, bool skipMouth, FaceResult into)
@@ -395,10 +591,10 @@ namespace HSPE.Kit.Face
             d[bone] = old + v;
         }
 
-        /// <summary>Shift-drag mirror: the twin moves the same amount, x flipped.</summary>
+        /// <summary>Shift-drag mirror: the twin moves the same amount, x flipped (z and y the same).</summary>
         public static float[] MirrorDrag(float[] d)
         {
-            return new[] { -d[0], d[1] };
+            return new[] { -FaceInput.Axis(d, 0), FaceInput.Axis(d, 1), FaceInput.Axis(d, 2) };
         }
     }
 }

@@ -1,0 +1,387 @@
+# HSPE face recipes - read by the Face window (Reload recipes re-reads this file, no restart needed).
+#
+# [mood <Name> <angle> [female|male]]   angle in degrees on the mood pad: 0 = right, 90 = top, counter-clockwise
+# [neutral [female|male]]               the default face; takes the weight a partial mood leaves
+# [vowel <Name> [female|male]]          replaces the MOUTH lines of the mood
+# [point <Name>]                        a draggable point on the face diagram (bone / at / side / twin / x / y / z lines)
+#   bone <bone>                                 the bone the x / y / z lines move
+#   front <x> <y>                               where it sits on the FRONT view (sketch pixels, 1255 x 1043, from the
+#                                               top-left); her left (_L) is on the right. (the older "at x y" still reads)
+#   profile <x> <y> [L|R]                       also on the PROFILE view, with an L / R tag (shown on both views)
+#   twin <Name> [same]                          Shift moves the twin too: mirrored, or "same" = the same way (eyes)
+#   x|y|z pos|rot <x> <y> <z> [bone <bone>]     bone offset at a full drag: x = right, y = up (front view),
+#                                               z = forward (profile view, drag left). "bone" = another bone than the point's
+#   x+|x-|y+|y-|z+|z- pattern <part> <key> <w>  a blend shape ADDED by one drag direction (weight at a full drag);
+#   x+|x-|y+|y-|z+|z- shape <part> <mesh> <name> <w>   these add on top and never reset the rest of the part
+#   ... pattern <part> <key> <w> only <mesh>    (2.19.0) the key on that one mesh only (tongue: not the lips / teeth)
+#   color <name or RRGGBB> / shape oval         how the point is drawn (blue pink orange green purple grey)
+#   reach <x> <y> <z>                           (2.19.0) how far the dot travels for a full drag (1 = usual, 2 = twice)
+#   (2.19.0) the shipped points have no x / y / z lines: how far they move is set in face_limits.csv only
+#                                       Bone axes are the head's: +x = her right, +y = up, +z = forward. Dragging right on
+#                                       the front view is toward HER LEFT, so x lines of both twins use the same sign.
+#
+# <part> pattern <key> <weight>         part = brows / eyes / mouth. The key is applied to every face mesh of that part
+#                                       that has it: eyes = head eyes + lashes + tears, brows = brows mesh,
+#                                       mouth = head mouth + teeth + tongue + beard. Weight 0..100.
+# <part> shape <mesh> <exact name> <w>  one exact blend shape (mesh = head brows lashes teeth tongue tears1 tears2 beard)
+# <part> bone <bone> pos|rot x y z      bone offset from its rest pose (local; rot in degrees). "*_J_X" = cf_J_X or cm_J_X
+# ignore <key>                          never touch this key (face SHAPE keys that share a group with expressions)
+#
+# When a part is used, every other key of that part is written 0 (the game's defaults sit at 100).
+
+ignore e00_face01
+
+# ================================================================ female (HS1 cf_ heads)
+
+[neutral female]
+eyes  pattern e00_def_op 100
+brows pattern e00_def_op 100
+mouth pattern k00_def_cl 100
+
+# Eyes open / Mouth open sliders: a shape with a partner crossfades to it (e01_yorokobi_op -> e01_yorokobi_cl,
+# k07_egao_cl -> k07_egao_op, male X -> X_op); shapes without one fade toward these entries.
+[closed female]
+eyes  pattern e00_def_cl 100
+brows pattern e00_def_cl 100
+
+[open female]
+mouth pattern k00_def_op 100
+
+[mood Joy 0 female]
+eyes  pattern e01_yorokobi_op 100
+brows pattern e01_yorokobi_op 100
+mouth pattern k01_yoyokobi_op 100
+
+[mood Excited 45 female]
+eyes  pattern e07_egao 100
+brows pattern e07_egao 100
+mouth pattern k07_egao_op 100
+
+[mood Surprise 90 female]
+eyes  pattern e11_odoroki_op 100
+brows pattern e11_odoroki_op 100
+mouth pattern k11_odoroki_op 100
+
+[mood Shy 135 female]
+eyes  pattern e10_hazukasii_op 100
+brows pattern e10_hazukasii_op 100
+mouth pattern k09_komari_cl 100
+
+[mood Anger 180 female]
+eyes  pattern e03_ikari_op 100
+brows pattern e03_ikari_op 100
+mouth pattern k03_ikari_cl 100
+
+[mood Sad 225 female]
+eyes  pattern e16_kanasii_op 100
+brows pattern e16_kanasii_op 100
+mouth pattern k16_kanasii_cl 100
+
+[mood Sleepy 270 female]
+eyes  pattern e14_hosome 100
+brows pattern e14_hosome 100
+mouth pattern k00_def_cl 100
+
+[mood Smug 315 female]
+eyes  pattern e17_doyagao 100
+brows pattern e17_doyagao 100
+mouth pattern k17_doyagao_cl 100
+
+# vowels (Japanese a-i-u-e-o):
+# a = open wide and round, tongue low, no teeth    i = wide smile, teeth together and showing
+# u = lips pushed forward, small opening           e = half open, stretched sideways
+# o = rounded and pushed forward, bigger round hole than u
+
+
+[vowel A female]
+mouth pattern k00_def_op 60
+mouth pattern k00_def_cl 40
+
+[vowel I female]
+mouth pattern k07_egao_cl 40
+mouth pattern k07_egao_op 25
+mouth pattern k38_kuisibari_cl 15
+mouth pattern k00_def_cl 20
+
+[vowel U female]
+mouth pattern k41_kuchibue 80
+mouth pattern k00_def_op 20
+
+[vowel E female]
+mouth pattern k07_egao_op 30
+mouth pattern k07_egao_cl 40
+mouth pattern k00_def_cl 20
+mouth pattern k00_def_op 10
+
+[vowel O female]
+mouth pattern k40_ochobo 40
+mouth pattern k00_def_op 40
+mouth pattern k41_kuchibue 20
+# rounder: mouth corners in, lower lip a little down for a taller opening
+mouth bone *_J_Mouth_L pos 0.003 0 0
+mouth bone *_J_Mouth_R pos -0.003 0 0
+mouth bone *_J_MouthLow pos 0 -0.0015 0
+
+# ================================================================ male (HS1 cm_ heads: fewer, differently named shapes)
+
+# Every male entry sets the TEETH explicitly with weights adding up to 100 ("shape teeth" lines override the
+# patterns): left alone, or partly weighted, they end up clenched and pushed forward.
+# Neutral + moods blend by intensity, so any blend adds up to 100 as well.
+
+[neutral male]
+eyes  pattern e00_defo 100
+brows pattern e00_defo 100
+mouth pattern k00_defo 100
+mouth shape teeth bs03_ha.k00_defo 100
+
+[closed male]
+eyes  pattern e00_defo_cl 100
+
+[open male]
+mouth pattern k00_defo_op 100
+mouth shape teeth bs03_ha.k00_defo 30
+mouth shape teeth bs03_ha.k00_open 70
+
+[mood Joy 0 male]
+eyes  pattern e00_smile 100
+brows pattern e00_smile 100
+mouth pattern k00_smile1 100
+mouth shape teeth bs03_ha.k00_defo 70
+mouth shape teeth bs03_ha.k00_openmin 30
+
+[mood Excited 45 male]
+eyes  pattern e00_smile 100
+brows pattern e00_smile 100
+mouth pattern k00_smile2_op 100
+mouth shape teeth bs03_ha.k00_defo 30
+mouth shape teeth bs03_ha.k00_openmin 70
+
+[mood Surprise 90 male]
+eyes  pattern e00_surprise 100
+brows pattern e00_surprise 100
+mouth pattern k00_surprise 100
+mouth shape teeth bs03_ha.k00_defo 30
+mouth shape teeth bs03_ha.k00_open 70
+
+[mood Shy 135 male]
+eyes  pattern e00_smile 50
+eyes  pattern e00_defo 50
+brows pattern e00_sad 60
+brows pattern e00_defo 40
+mouth pattern k00_smile1 60
+mouth pattern k00_defo 40
+mouth shape teeth bs03_ha.k00_defo 100
+
+[mood Anger 180 male]
+eyes  pattern e00_angry 100
+brows pattern e00_angry 100
+mouth pattern k00_angry 100
+mouth shape teeth bs03_ha.k00_defo 70
+mouth shape teeth bs03_ha.k00_openmin 30
+
+[mood Sad 225 male]
+eyes  pattern e00_sad 100
+brows pattern e00_sad 100
+mouth pattern k00_sad 100
+mouth shape teeth bs03_ha.k00_defo 100
+
+[mood Sleepy 270 male]
+eyes  pattern e00_defo_cl 70
+eyes  pattern e00_defo 30
+brows pattern e00_defo 100
+mouth pattern k00_defo 100
+mouth shape teeth bs03_ha.k00_defo 100
+
+[mood Smug 315 male]
+eyes  pattern e00_sukebe 100
+brows pattern e00_smile 60
+brows pattern e00_defo 40
+mouth pattern k00_niyari_R 100
+mouth shape teeth bs03_ha.k00_defo 80
+mouth shape teeth bs03_ha.k00_openmin 20
+
+# male teeth (cm_O_ha) only have k00_defo / k00_open / k00_openmin / k00_name - open them explicitly.
+# Their weights must add up to 100: all-zero = teeth clenched and pushed forward.
+
+[vowel A male]
+mouth pattern k00_defo_op 60
+mouth pattern k00_defo 40
+mouth pattern k00_open 60
+
+# "shape teeth" lines are applied after the patterns, so they set the teeth exactly.
+
+[vowel I male]
+mouth pattern k00_smile1_op 45
+mouth pattern k00_smile2 25
+mouth pattern k00_defo_op 20
+mouth pattern k00_defo 10
+mouth shape teeth bs03_ha.k00_defo 70
+mouth shape teeth bs03_ha.k00_openmin 30
+
+[vowel U male]
+mouth pattern k00_kiss 75
+mouth pattern k00_defo 20
+mouth pattern k00_defo_op 5
+mouth shape teeth bs03_ha.k00_defo 100
+
+[vowel E male]
+mouth pattern k00_smile1_op 50
+mouth pattern k00_smile1 30
+mouth pattern k00_defo_op 20
+mouth shape teeth bs03_ha.k00_defo 20
+mouth shape teeth bs03_ha.k00_openmin 80
+
+[vowel O male]
+mouth pattern k00_kiss 65
+mouth pattern k00_defo_op 25
+mouth pattern k00_surprise 10
+# teeth have no rounded shape: open them (lower teeth drop) instead of showing a closed "angry" bite
+mouth shape teeth bs03_ha.k00_defo 30
+mouth shape teeth bs03_ha.k00_open 70
+# rounder: pull the mouth corners in (cm_J_Mouth_L sits at x -0.02, _R at +0.02)
+mouth bone *_J_Mouth_L pos 0.0025 0 0
+mouth bone *_J_Mouth_R pos -0.0025 0 0
+
+# ================================================================ drag points (both sexes)
+# 2.19.0: lower lids, eye direction, lower cheeks, chin, tongue on the face; the profile view (left side of the picture)
+# moves lips, mouth corners, cheeks, mouth, chin, jaw and tongue forward / back.
+# 2.19.0: dots placed on the new sketch ("front" / "profile" in its pixels, 1255 x 1043). HOW FAR each point moves is
+# set only in face_limits.csv (a sheet for Excel; your copy: UserData\HSPE\Face\face_limits.csv), so the two files can't
+# disagree. A point here may still have x / y / z / x+ ... lines (see the top of this file): they are used only when no
+# sheet lists the point (e.g. a point you add yourself).
+
+[point BrowL]
+front 1017 161
+color blue
+bone *_J_Mayu_L
+twin BrowR
+
+[point BrowR]
+front 682 161
+color blue
+bone *_J_Mayu_R
+twin BrowL
+
+# upper lids
+[point LidL]
+front 1029 263
+color blue
+bone *_J_Eye02_L
+twin LidR
+
+[point LidR]
+front 670 263
+color blue
+bone *_J_Eye02_R
+twin LidL
+
+# eye direction: adds to Studio's eye look (which turns the bone above, *_J_look). Shift = both eyes the same way
+[point EyeL]
+front 1035 344
+color green
+bone *_J_eye_rs_L
+twin EyeR same
+
+[point EyeR]
+front 664 344
+color green
+bone *_J_eye_rs_R
+twin EyeL same
+
+# lower lids (*_J_Eye04: Eye01 = inner corner, Eye02 = upper lid, Eye03 = outer corner)
+[point LidLowL]
+front 1035 424
+color blue
+bone *_J_Eye04_L
+twin LidLowR
+
+[point LidLowR]
+front 664 424
+color blue
+bone *_J_Eye04_R
+twin LidLowL
+
+# upper cheeks: dragging outward also puffs the cheeks (the game's puff shape, both sides)
+[point CheekL]
+front 1162 532
+profile 315 396 L
+color blue
+bone *_J_CheekUp_L
+twin CheekR
+
+[point CheekR]
+front 545 535
+profile 314 536 R
+color blue
+bone *_J_CheekUp_R
+twin CheekL
+
+[point CheekLowL]
+front 1117 785
+profile 383 716 L
+color blue
+bone *_J_CheekLow_L
+twin CheekLowR
+
+[point CheekLowR]
+front 592 780
+profile 382 854 R
+color blue
+bone *_J_CheekLow_R
+twin CheekLowL
+
+[point LipUp]
+front 850 631
+profile 22 641
+color pink
+bone *_J_Mouthup
+
+[point CornerL]
+front 962 706
+profile 229 673 L
+color pink
+bone *_J_Mouth_L
+twin CornerR
+
+[point CornerR]
+front 739 709
+profile 229 805 R
+color pink
+bone *_J_Mouth_R
+twin CornerL
+
+# tongue: blend shapes only (no head has tongue bones). Female: out (a), to her right (d) / left (e); male: out.
+# 2.19.0: its shapes (corner table, tongue mesh only - the lips and teeth no longer open with it) are in face_limits.csv
+[point Tongue]
+front 850 702
+profile 212 738
+reach 1.5 1.5 2
+color purple
+shape oval
+
+[point LipLow]
+front 850 770
+profile 38 814
+color pink
+bone *_J_MouthLow
+
+# whole mouth: sideways / up-down moves the lips and corners (*_J_MouthMove); in the profile view the whole mouth area
+# goes forward / back (*_J_MouthBase_tr)
+[point MouthShift]
+front 851 840
+profile 134 720
+color pink
+bone *_J_MouthMove
+
+# lower jaw (*_J_ChinLow) and the whole chin (*_J_Chin_rs)
+[point Jaw]
+front 850 919
+profile 276 1020
+color orange
+bone *_J_ChinLow
+
+[point Chin]
+front 850 1009
+profile 79 965
+color orange
+bone *_J_Chin_rs

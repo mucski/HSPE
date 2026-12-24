@@ -16,7 +16,7 @@ namespace HSPE.Kit.Face
     /// </summary>
     internal sealed class FaceWindow : MonoBehaviour
     {
-        private const float RightW = 236f, ExtrasH = 132f;
+        private const float RightW = 236f, ExtrasH = 132f, GameButtonH = 30f;
         private static readonly string[] VowelNames = { "none", "A", "I", "U", "E", "O" };
 
         private static FaceWindow _self;
@@ -35,10 +35,12 @@ namespace HSPE.Kit.Face
         private RectTransform _extrasContent;
         private Text _extrasEmpty;
         private readonly List<ExtraRow> _extraRows = new List<ExtraRow>();
+        private GameFacePanel _game;
 
         private PoseController _shownTarget;
         private FaceSession _session;
         private bool _tampered, _overwriteOk, _gesture;
+        private KitModal _question; // the open "Face changed elsewhere" question (null = none)
         private float _nextCheck, _nextVersionCheck;
         private int _shownVersion;
 
@@ -70,22 +72,23 @@ namespace HSPE.Kit.Face
 
         private void Build()
         {
-            // 470 px tall looked crammed
-            _window = KitWindow.Create("Face", 740f, 600f).Resizable(new Vector2(680f, 560f), new Vector2(2400f, 2000f)).Remember("HSPE.Face2");
+            // 780 x 600 (min 740 x 560): room for the sketch to be drawn big
+            _window = KitWindow.Create("Face", 780f, 600f).Resizable(new Vector2(MinW, MinH), MaxSize).Remember("HSPE.Face2");
             RectTransform bar = (RectTransform)_window.Rect.Find("TitleBar");
-            _undo = HeaderButton(bar, HspeIcons.Undo, -74f, "Undo the last face change", Undo);
-            _redo = HeaderButton(bar, HspeIcons.Redo, -106f, "Redo", Redo);
-            HeaderButton(bar, Sprites.Reset, -138f, "Reset the face (hands it back to the game)", ResetFace);
-            HeaderButton(bar, HspeIcons.Paste, -170f, "Paste a copied face", Paste);
-            HeaderButton(bar, HspeIcons.Copy, -202f, "Copy this face", Copy);
-            KitIconButton more = HeaderButton(bar, HspeIcons.More, -234f, "More", null);
+            // undo on the left, redo on the right
+            _redo = HeaderButton(bar, HspeIcons.Redo, -74f, "Redo", Redo);
+            _undo = HeaderButton(bar, HspeIcons.Undo, -106f, "Undo the last face change", Undo);
+            // (resetting the mood is the "Reset mood" button under the sliders)
+            HeaderButton(bar, HspeIcons.Paste, -138f, "Paste a copied face", Paste);
+            HeaderButton(bar, HspeIcons.Copy, -170f, "Copy this face", Copy);
+            KitIconButton more = HeaderButton(bar, HspeIcons.More, -202f, "More", null);
             more.OnClick = () => OpenMore(more.Rect);
-            KitIconButton presets = HeaderButton(bar, HspeIcons.Presets, -266f, "Face presets", null);
+            KitIconButton presets = HeaderButton(bar, HspeIcons.Presets, -234f, "Face presets", null);
             presets.OnClick = () => OpenPresets(presets.Rect);
             _title = bar.Find("Title").GetComponent<Text>();
             _title.horizontalOverflow = HorizontalWrapMode.Wrap;
             _title.verticalOverflow = VerticalWrapMode.Truncate;
-            _title.rectTransform.offsetMax = new Vector2(-284f, _title.rectTransform.offsetMax.y);
+            _title.rectTransform.offsetMax = new Vector2(-252f, _title.rectTransform.offsetMax.y);
 
             RectTransform content = _window.Content;
             RectTransform body = Kit.Rect(content, "Body");
@@ -102,6 +105,8 @@ namespace HSPE.Kit.Face
             _diagram.OnBegin = BeginEdit;
             _diagram.OnChanged = Changed;
             _diagram.OnEnd = EndEdit;
+            _diagram.OnResetPoints = ResetPoints;
+            _diagram.OnApply = ApplyToCharacter;
             BuildExtras(left);
 
             // right: pad, mix readout, vowels, banner
@@ -109,7 +114,7 @@ namespace HSPE.Kit.Face
             right.anchorMin = new Vector2(1f, 0f);
             right.anchorMax = new Vector2(1f, 1f);
             right.pivot = new Vector2(1f, 0.5f);
-            right.offsetMin = new Vector2(-12f - RightW, 12f);
+            right.offsetMin = new Vector2(-12f - RightW, 12f + GameButtonH + 6f); // the Game controls button sits below
             right.offsetMax = new Vector2(-12f, -10f);
             VerticalLayoutGroup v = right.gameObject.AddComponent<VerticalLayoutGroup>();
             v.spacing = 6f;
@@ -118,7 +123,8 @@ namespace HSPE.Kit.Face
 
             Label(right, "MOOD");
             RectTransform padHost = Kit.Rect(right, "PadHost");
-            Kit.Layout(padHost.gameObject, -1f, RightW - 16f);
+            // the pad gives up height first when the window is short (it stays round: it fits its host)
+            Kit.Layout(padHost.gameObject, -1f, RightW - 16f).minHeight = 110f;
             _pad = MoodPad.Create(padHost);
             _pad.OnBegin = BeginEdit;
             _pad.OnChanged = Changed;
@@ -142,6 +148,31 @@ namespace HSPE.Kit.Face
             _banner.horizontalOverflow = HorizontalWrapMode.Wrap;
             LayoutElement bl = Kit.Layout(_banner.gameObject, -1f, 44f);
             bl.flexibleHeight = 1f;
+            bl.minHeight = 0f;
+
+            // Studio's own eye / mouth controls in a side panel
+            _game = GameFacePanel.Create(_window.Rect);
+            // one row at the bottom of the right column, outside its layout: Reset mood | Game controls
+            RectTransform row = Kit.Rect(body, "BottomRow");
+            row.anchorMin = row.anchorMax = new Vector2(1f, 0f);
+            row.pivot = new Vector2(1f, 0f);
+            row.sizeDelta = new Vector2(RightW, GameButtonH);
+            row.anchoredPosition = new Vector2(-12f, 12f);
+            HorizontalLayoutGroup h = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+            h.spacing = 6f;
+            h.childForceExpandWidth = false;
+            h.childForceExpandHeight = true;
+            float half = (RightW - 6f) * 0.5f;
+            KitButton resetMood = KitButton.Create(row, "Reset mood", ButtonStyle.Secondary, ResetMood);
+            Kit.Layout(resetMood.gameObject, half, GameButtonH);
+            KitTooltip.Attach(resetMood.gameObject, "Reset the mood, vowel and the eye / mouth sliders");
+            KitButton game = KitButton.Create(row, "Game controls", ButtonStyle.Secondary, () =>
+            {
+                _game.Bind(_shownTarget, _session);
+                _game.Toggle();
+            });
+            Kit.Layout(game.gameObject, half, GameButtonH);
+            KitTooltip.Attach(game.gameObject, "Studio's own eye / mouth pattern, open sliders, blink and lip sync for this character");
 
             _empty = Kit.MakeText(content, "Empty", "Select a character in Studio", Theme.FontSize, Theme.TextDim, TextAnchor.MiddleCenter);
             _empty.fontStyle = FontStyle.Italic;
@@ -225,7 +256,7 @@ namespace HSPE.Kit.Face
                     m.Item("Unpin from the face", () => _diagram.Unpin(r.Bone));
                 else
                     m.Item("Pin to the face...", () => _diagram.BeginPin(r.Bone));
-                m.Item("Reset", () => { if (BeginEdit()) { _session.Input.Drags.Remove(r.Key); Changed(); EndEdit(); } });
+                m.Item("Reset", () => { if (BeginEdit()) { _session.Input.ResetPoint(r.Key); Changed(); EndEdit(); } });
                 return m;
             });
             _extraRows.Add(r);
@@ -256,13 +287,7 @@ namespace HSPE.Kit.Face
         {
             if (_session == null)
                 return;
-            float[] d;
-            if (_session.Input.Drags.TryGetValue(r.Key, out d) == false || d == null)
-                d = new float[2];
-            else
-                d = (float[])d.Clone();
-            d[index] = Mathf.Clamp(delta ? d[index] + value : value, -1f, 1f);
-            _session.Input.Drags[r.Key] = d;
+            _session.Input.Set(r.Key, index, Mathf.Clamp(delta ? _session.Input.Get(r.Key, index) + value : value, -1f, 1f));
             Changed();
         }
 
@@ -270,22 +295,56 @@ namespace HSPE.Kit.Face
         {
             foreach (ExtraRow r in _extraRows)
             {
-                float[] d;
-                if (_session == null || _session.Input.Drags.TryGetValue(r.Key, out d) == false || d == null)
-                    d = Zero;
-                r.X.Show(d[0]);
-                r.Y.Show(d[1]);
+                r.X.Show(_session != null ? _session.Input.Get(r.Key, 0) : 0f);
+                r.Y.Show(_session != null ? _session.Input.Get(r.Key, 1) : 0f);
             }
         }
 
-        private static readonly float[] Zero = { 0f, 0f };
-
         // ---------------------------------------------------------------- following the selection
+
+        private const float MinW = 740f, MinH = 560f;    // smallest window where the sketch reads well
+        private const float FloorW = 640f, FloorH = 480f; // smallest the layout still fits in (right column ~445 tall)
+        private static readonly Vector2 MaxSize = new Vector2(2400f, 2000f);
+        private Vector2 _min;
+
+        /// <summary>
+        /// Fits large HSUIKit UI scales (theme.txt uiScale). The screen is that much smaller in UI units
+        /// (uiScale 2 on 1080p = 960 x 540), so the 740 x 560 minimum was taller than the screen and the bottom row
+        /// fell off it. The minimum now gives way to the screen (down to 640 x 480), and a window bigger than the
+        /// screen shrinks into it. At normal scales nothing changes.
+        /// </summary>
+        private void Fit()
+        {
+            RectTransform layer = Kit.WindowLayer;
+            if (layer == null)
+                return;
+            Rect r = layer.rect;
+            Vector2 min = new Vector2(Mathf.Clamp(r.width, FloorW, MinW), Mathf.Clamp(r.height, FloorH, MinH));
+            if (min != _min)
+            {
+                _min = min;
+                _window.Resizable(min, MaxSize); // only updates the limits (the grips exist)
+            }
+            if (_window.Collapsed)
+                return;
+            RectTransform w = _window.Rect;
+            Vector2 size = w.sizeDelta;
+            // only ever shrinks (an expand animation passes through smaller heights)
+            Vector2 fit = new Vector2(Mathf.Min(size.x, Mathf.Max(min.x, r.width)), Mathf.Min(size.y, Mathf.Max(min.y, r.height)));
+            if (fit == size)
+                return;
+            w.sizeDelta = fit;
+            Vector2 p = w.anchoredPosition; // centre-anchored, like KitWindow.ClampPosition
+            float mx = Mathf.Max(0f, (r.width - fit.x) * 0.5f), my = Mathf.Max(0f, (r.height - fit.y) * 0.5f);
+            w.anchoredPosition = new Vector2(Mathf.Clamp(p.x, -mx, mx), Mathf.Clamp(p.y, -my, my));
+        }
 
         private void Update()
         {
             if (_window == null || _window.Visible == false)
                 return;
+            Fit();
+            _game.Collapsed(_window.Collapsed);
             if (_sliding && Input.GetMouseButton(0) == false)
             {
                 _sliding = false; // one undo step per slider drag
@@ -300,19 +359,25 @@ namespace HSPE.Kit.Face
                 RefreshAll();
             }
             if (_session != null && Time.unscaledTime >= _nextCheck)
+                CheckTampered();
+        }
+
+        /// <summary>Was the face changed outside the window (HSPE pages, presets, Timeline)? Sets the banner.</summary>
+        private void CheckTampered()
+        {
+            _nextCheck = Time.unscaledTime + 1f;
+            string what = null;
+            bool t = _session.Applier.Owns && _session.Applier.Tampered(_session.Rig, out what);
+            if (t != _tampered)
             {
-                _nextCheck = Time.unscaledTime + 1f;
-                bool t = _session.Applier.Owns && _session.Applier.Tampered(_session.Rig);
-                if (t != _tampered)
-                {
-                    _tampered = t;
-                    // "Overwrite" holds until the face is clean again. Before, something that keeps writing
-                    // the same shapes (a Timeline Blend Shapes track) brought the question back on every edit and the
-                    // edit was dropped each time - the window looked dead
-                    if (t == false)
-                        _overwriteOk = false;
-                    _banner.text = t && _overwriteOk == false ? "Changed elsewhere (Blend Shapes / Bones page, paste or Timeline). The next face edit asks before overwriting." : "";
-                }
+                _tampered = t;
+                if (t) // so a false alarm can be traced
+                    Log.Write("face: changed elsewhere - " + what);
+                // "Overwrite" holds until the face is clean again: something that keeps writing the same shapes (a
+                // Timeline Blend Shapes track) must not bring the question back on every edit
+                if (t == false)
+                    _overwriteOk = false;
+                _banner.text = t && _overwriteOk == false ? "Changed elsewhere (Blend Shapes / Bones page, paste or Timeline). The next face edit asks before overwriting." : "";
             }
         }
 
@@ -333,6 +398,7 @@ namespace HSPE.Kit.Face
             _title.text = _session != null ? "Face  ·  " + target.name.Replace("(Clone)", "") : "Face";
             _diagram.Bind(_session);
             _pad.Bind(_session);
+            _game.Bind(_shownTarget, _session);
             RebuildExtras();
             RefreshAll();
         }
@@ -347,25 +413,42 @@ namespace HSPE.Kit.Face
         // ---------------------------------------------------------------- edits
 
         /// <summary>Before any change: ask when the face was changed elsewhere, then push undo.</summary>
-        private bool BeginEdit()
+        private bool BeginEdit() { return BeginEdit(null); }
+
+        /// <summary>
+        /// Before a change: pushes undo. When the face was changed elsewhere it asks first (once at a time);
+        /// "Overwrite" then does what was clicked (retry) instead of dropping it. Drags just need dragging again.
+        /// </summary>
+        private bool BeginEdit(VoidHandler retry)
         {
             if (_session == null)
                 return false;
+            // every edit checks now (once per drag / slider drag / click): the regular check runs once a second, so a
+            // reset clicked right after a Blend Shapes / Bones page edit would overwrite it without asking
+            if (AskBeforeOverwrite && _tampered == false && _overwriteOk == false)
+                CheckTampered();
             if (_tampered && _overwriteOk == false)
             {
-                KitModal.Show("Face changed elsewhere", "Some of the face's shapes or bones were changed outside the Face window. Overwrite them with the Face window's face?",
+                // one question at a time. A slider asks on every value it passes through while dragged, so
+                // dragging one stacked dozens of these (each darkening the screen a bit more)
+                if (_question != null)
+                    return false;
+                _question = KitModal.Show("Face changed elsewhere", "Some of the face's shapes or bones were changed outside the Face window. Overwrite them with the Face window's face?",
                     new[] { "Overwrite", "Cancel" }, i =>
                     {
+                        _question = null;
                         if (i == 0)
                         {
                             _overwriteOk = true;
                             _banner.text = "";
-                            // Overwrite now, as the question says (before, nothing changed until the next edit)
+                            // Overwrite now, as the question says
                             if (_session != null)
                             {
-                                _session.Apply();
+                                _session.ApplyFromWindow();
                                 RefreshMix();
                             }
+                            if (retry != null)
+                                retry();
                         }
                     });
                 return false;
@@ -378,7 +461,7 @@ namespace HSPE.Kit.Face
         {
             if (_session == null)
                 return;
-            _session.Apply();
+            _session.ApplyFromWindow();
             RefreshMix();
             RefreshExtras();
         }
@@ -396,7 +479,7 @@ namespace HSPE.Kit.Face
             string v = i == 0 ? null : VowelNames[i];
             if (v == _session.Input.Vowel)
                 return;
-            if (BeginEdit() == false)
+            if (BeginEdit(() => SetVowel(i)) == false)
             {
                 _vowels.Select(IndexOfVowel(_session.Input.Vowel), false);
                 return;
@@ -456,21 +539,68 @@ namespace HSPE.Kit.Face
 
         private void AfterJump()
         {
-            _session.Apply();
+            _session.ApplyFromWindow();
             _tampered = false;
             _banner.text = "";
             RefreshAll();
         }
 
-        private void ResetFace()
+        /// <summary>"Reset mood": mood, vowel and the eye / mouth sliders only - drag points stay.</summary>
+        private void ResetMood()
         {
-            if (_session == null || _session.Input.IsNeutral && _session.Applier.Owns == false)
+            if (_session == null)
                 return;
-            _session.Undo.Push(_session.Input);
-            _session.Reset();
-            _tampered = false;
-            _banner.text = "";
+            FaceInput i = _session.Input;
+            if (i.Radius <= 0f && i.Vowel == null && i.EyeOpen >= 1f && i.MouthOpen <= 0f)
+                return;
+            // asks like any edit when the face was changed elsewhere (the points it keeps driving are
+            // written again); "Overwrite" then resets. Pushes undo.
+            if (AskBeforeOverwrite == false)
+                _session.Undo.Push(_session.Input); // off: never asks
+            else if (BeginEdit(ResetMood) == false)
+                return;
+            _session.ResetMood();
+            EndEdit();
             RefreshAll();
+        }
+
+        /// <summary>"Reset points": every drag point back; HSPE edits under them come back.</summary>
+        private void ResetPoints()
+        {
+            if (_session == null || _session.Input.HasDrags == false)
+                return;
+            if (AskBeforeOverwrite == false)
+                _session.Undo.Push(_session.Input);
+            else if (BeginEdit(ResetPoints) == false) // asks first, like ResetMood
+                return;
+            _session.ResetPoints();
+            EndEdit();
+            RefreshAll();
+        }
+
+        /// <summary>"Apply to character": the face becomes ordinary HSPE edits and the window starts over.</summary>
+        private void ApplyToCharacter()
+        {
+            if (_session == null)
+                return;
+            if (_session.Input.IsNeutral || _session.Applier.Owns == false)
+            {
+                KitToast.Show("Apply to character", "Nothing to apply: the face is neutral", ToastKind.Info, 2.5f);
+                return;
+            }
+            KitModal.Show("Apply to character",
+                "Keep this face as ordinary HSPE edits? Its shapes and bones stay as they are (you can fine-tune them on the Blend Shapes / Bones pages) and the Face window starts again from neutral. Its undo steps are cleared.",
+                new[] { "Apply", "Cancel" }, i =>
+                {
+                    if (i != 0 || _session == null)
+                        return;
+                    _session.Bake();
+                    _tampered = _overwriteOk = false;
+                    _banner.text = "";
+                    _shownVersion = _session.Version;
+                    RefreshAll();
+                    KitToast.Show("Face applied", "Now ordinary HSPE edits on this character", ToastKind.Success, 3f);
+                });
         }
 
         private void Copy()
@@ -485,10 +615,10 @@ namespace HSPE.Kit.Face
         {
             if (_session == null || _clipboard == null)
                 return;
-            if (BeginEdit() == false)
+            if (BeginEdit(Paste) == false)
                 return;
             _session.Input.CopyFrom(_clipboard);
-            _session.Apply();
+            _session.ApplyFromWindow();
             EndEdit();
             RefreshAll();
         }
@@ -496,14 +626,95 @@ namespace HSPE.Kit.Face
         private void OpenMore(RectTransform anchor)
         {
             KitMenu m = new KitMenu();
-            m.Item("Reload recipes", () =>
+            m.Item("Reload recipes + limits", () =>
             {
                 FaceSessions.Reload(true);
                 Follow(true);
             });
+            // the limits sheet opens in Excel (or whatever opens .csv files)
+            m.Item("Edit drag point limits (spreadsheet)...", () =>
+            {
+                // the user's copy in UserData (made from Plugins\HSPE's default the first time)
+                string path = System.IO.Path.GetFullPath(FaceSessions.LimitsPath);
+                if (FaceSessions.EnsureUserLimits() == false)
+                {
+                    KitToast.Show("Face", FaceLimits.FileName + " is missing from Plugins\\HSPE (reinstall HSPE)", ToastKind.Warning, 4f);
+                    return;
+                }
+                try
+                {
+                    System.Diagnostics.Process.Start(path);
+                    KitToast.Show("Face", "Save the sheet as CSV, then More > Reload recipes + limits", ToastKind.Info, 5f);
+                }
+                catch (System.Exception e)
+                {
+                    Log.Write("face: can't open " + path + ": " + e.Message);
+                    KitToast.Show("Face", "Couldn't open " + path, ToastKind.Warning, 4f);
+                }
+            });
+            m.Separator();
+            m.Item(AskLabel, () => { AskBeforeOverwrite = !AskBeforeOverwrite; });
             Vector3[] c = new Vector3[4];
             anchor.GetWorldCorners(c);
             KitContextMenu.Show(m, RectTransformUtility.WorldToScreenPoint(null, c[0]));
+            MenuCheckbox(AskLabel, AskBeforeOverwrite);
+        }
+
+        // the leading spaces leave room for the box MenuCheckbox draws (KitMenu has no checkbox items)
+        private const string AskLabel = "       Ask before overwriting changes made elsewhere";
+        private static int _ask = -1; // -1 = not read yet
+
+        /// <summary>
+        /// (More menu, on by default; modprefs.ini [HSPE] FaceAskChangedElsewhere): every edit, the resets
+        /// included, checks at once whether the face was changed elsewhere and asks before overwriting. Off = as
+        /// before: the check runs once a second and the resets never ask (they still leave edits made elsewhere alone
+        /// on the parts they release).
+        /// </summary>
+        internal static bool AskBeforeOverwrite
+        {
+            get
+            {
+                if (_ask < 0)
+                    _ask = IllusionPlugin.ModPrefs.GetBool("HSPE", "FaceAskChangedElsewhere", true, true) ? 1 : 0;
+                return _ask == 1;
+            }
+            set
+            {
+                _ask = value ? 1 : 0;
+                IllusionPlugin.ModPrefs.SetBool("HSPE", "FaceAskChangedElsewhere", value);
+            }
+        }
+
+        /// <summary>Draws a checkbox at the left of the menu row labelled <paramref name="label"/>.</summary>
+        private static void MenuCheckbox(string label, bool on)
+        {
+            RectTransform panel = null;
+            for (int i = Kit.PopupLayer.childCount - 1; i >= 0 && panel == null; i--)
+            {
+                Transform t = Kit.PopupLayer.GetChild(i);
+                if (t.name == "ContextMenu")
+                    panel = (RectTransform)t;
+            }
+            Transform inner = panel != null ? panel.Find("Item " + label + "/Inner") : null;
+            if (inner == null)
+                return;
+            RectTransform box = Kit.Rect(inner, "Checkbox");
+            Kit.Anchor(box, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(16f, 16f));
+            int r = Mathf.Min(Theme.RadiusSmall, 5);
+            if (on)
+            {
+                Image fill = Kit.Image(box, "Fill", Sprites.Rounded(r), Theme.Accent);
+                Kit.Fill(fill.rectTransform);
+                Image check = Kit.Image(box, "Check", Sprites.Check, Color.white);
+                Kit.Fill(check.rectTransform, 1f, 1f, 1f, 1f);
+            }
+            else
+            {
+                Image outline = Kit.Image(box, "Outline", Sprites.Outline(r, 2), Theme.TextDim);
+                Kit.Fill(outline.rectTransform);
+            }
+            foreach (Graphic g in box.GetComponentsInChildren<Graphic>())
+                g.raycastTarget = false;
         }
 
         // ---------------------------------------------------------------- presets
@@ -619,7 +830,7 @@ namespace HSPE.Kit.Face
 
         private void ApplyPreset(FacePreset p)
         {
-            if (_session == null || BeginEdit() == false)
+            if (_session == null || BeginEdit(() => ApplyPreset(p)) == false)
                 return;
             if (_popover != null)
                 _popover.Close();
@@ -695,6 +906,8 @@ namespace HSPE.Kit.Face
             RefreshMix();
             RefreshExtras();
             RefreshButtons();
+            if (_game != null && _game.Visible)
+                _game.Refresh(false);
         }
 
         private void RefreshButtons()

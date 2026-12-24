@@ -273,9 +273,9 @@ namespace HSPE.AMModules
 
         internal void KitRefresh() { RefreshSkinnedMeshRendererList(); }
 
-        // The list used to be refreshed only on a card / outfit / head load, so a
-        // single clothing piece changed in place (CharaMakerNeo, the HR body top) stayed invisible until "Refresh the mesh list". The page
-        // asks this once a second while it is shown: a different set of skinned meshes under the object -> refresh.
+        // A clothing piece changed in place (CharaMakerNeo, the HR body top) brings skinned meshes no load event
+        // announces. The page asks this once a second while it is shown: a different set of skinned meshes under the
+        // object -> refresh.
         private int _kitMeshSig;
         internal bool KitSyncIfChanged()
         {

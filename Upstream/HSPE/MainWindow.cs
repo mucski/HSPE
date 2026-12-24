@@ -84,6 +84,10 @@ namespace HSPE
 		// addition (HSPE fork): the kit Advanced window; null = Joan's IMGUI window only
 		internal global::HSPE.Kit.Advanced.KitAdvancedWindow _kitAdvanced;
 		internal KeyCode _mainWindowKeyCode = KeyCode.H; // changed (HSPE fork): private -> internal (kit Options)
+		// addition (HSPE fork): Advanced / Face window shortcuts ("Ctrl+U" style text, "None" = off), set in the
+		// kit Options and saved here in configNEO.xml; read by Kit.Small.HspeHotkeys
+		internal string _advancedWindowHotkey = "None";
+		internal string _faceWindowHotkey = "None";
 		private int _lastObjectCount = 0;
 		private int _lastIndex = 0;
 		internal Rect _advancedModeRect = new Rect(Screen.width - 650, Screen.height - 370, 650, 370);
@@ -172,6 +176,14 @@ namespace HSPE
 								}
 								catch { }
 							}
+							break;
+						case "advancedWindowShortcut": // addition (HSPE fork)
+							if (node.Attributes["value"] != null)
+								_advancedWindowHotkey = node.Attributes["value"].Value;
+							break;
+						case "faceWindowShortcut": // addition (HSPE fork)
+							if (node.Attributes["value"] != null)
+								_faceWindowHotkey = node.Attributes["value"].Value;
 							break;
 						case "advancedModeWindowSize":
 							if (node.Attributes["x"] != null && node.Attributes["y"] != null)
@@ -409,6 +421,14 @@ namespace HSPE
 					xmlWriter.WriteAttributeString("value", _mainWindowKeyCode.ToString());
 					xmlWriter.WriteEndElement();
 
+					// addition (HSPE fork)
+					xmlWriter.WriteStartElement("advancedWindowShortcut");
+					xmlWriter.WriteAttributeString("value", _advancedWindowHotkey);
+					xmlWriter.WriteEndElement();
+					xmlWriter.WriteStartElement("faceWindowShortcut");
+					xmlWriter.WriteAttributeString("value", _faceWindowHotkey);
+					xmlWriter.WriteEndElement();
+
 					xmlWriter.WriteStartElement("advancedModeWindowSize");
 					xmlWriter.WriteAttributeString("x", XmlConvert.ToString((int)_advancedModeRect.width));
 					xmlWriter.WriteAttributeString("y", XmlConvert.ToString((int)_advancedModeRect.height));
@@ -530,6 +550,8 @@ namespace HSPE
 				_hspeButtonImage = hspeButton.targetGraphic as Image;
 				_hspeButtonImage.sprite = Sprite.Create(texture, new Rect(0f, 0f, 32, 32), new Vector2(16, 16));
 				_hspeButtonImage.color = Color.white;
+				if (global::HSPE.HSPE._kitAvailable) // addition (HSPE fork): the Face window's button, next to HSPE's
+					global::HSPE.Kit.Face.FaceToolbar.Create(hspeButton);
 			}
 
 			GameObject uiPrefab;
@@ -1121,6 +1143,21 @@ namespace HSPE
 			}
 		}
 
+		/// <summary>addition (HSPE fork): the kit's Advanced / Face window shortcuts; true when they used this
+		/// frame's key. Only reaches HSUIKit types when it is installed.</summary>
+		private bool KitShortcutsTook()
+		{
+			if (global::HSPE.HSPE._kitAvailable == false || BonePresetHasTextFocus())
+				return false;
+			return KitShortcutsTick();
+		}
+
+		[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+		private bool KitShortcutsTick()
+		{
+			return global::HSPE.Kit.Small.HspeHotkeys.Tick(this);
+		}
+
 		private void GUILogic()
 		{
 			if (_shortcutRegisterMode)
@@ -1141,7 +1178,10 @@ namespace HSPE
 			}
 			// changed (HSPE fork): toggles whichever small window is in use; the kit window ignores the key while
 			// the user types in a text field
-			else if (Input.GetKeyDown(_mainWindowKeyCode) && !BonePresetHasTextFocus() && (_kitSmall == null || global::HSPE.Kit.Small.KitSmallWindow.TypingInField() == false))
+			// addition (HSPE fork): the Advanced / Face shortcuts go first; a key they take (or one pressed while
+			// an Options shortcut box is listening) doesn't also toggle this window - with the window key on U,
+			// Ctrl+U would otherwise do both
+			else if (KitShortcutsTook() == false && Input.GetKeyDown(_mainWindowKeyCode) && !BonePresetHasTextFocus() && (_kitSmall == null || global::HSPE.Kit.Small.KitSmallWindow.TypingInField() == false))
 				ToggleMainWindow();
 
 			if (Input.GetMouseButtonUp(0))

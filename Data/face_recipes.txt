@@ -3,10 +3,22 @@
 # [mood <Name> <angle> [female|male]]   angle in degrees on the mood pad: 0 = right, 90 = top, counter-clockwise
 # [neutral [female|male]]               the default face; takes the weight a partial mood leaves
 # [vowel <Name> [female|male]]          replaces the MOUTH lines of the mood
-# [point <Name>]                        a draggable point on the face diagram (bone / at / twin / x / y lines)
-#   x+|x-|y+|y- pattern <part> <key> <w>        a blend shape driven by one drag direction (weight at a full drag)
-#   x+|x-|y+|y- shape <part> <mesh> <name> <w>  the same with one exact shape; a point needs no bone if it only has these
-#                                       "at" is as seen from the front: her left (_L) sits on the diagram's right
+# [point <Name>]                        a draggable point on the face diagram (bone / at / side / twin / x / y / z lines)
+#   bone <bone>                                 the bone the x / y / z lines move
+#   front <x> <y>                               where it sits on the FRONT view (sketch pixels, 1255 x 1043, from the
+#                                               top-left); her left (_L) is on the right. (the older "at x y" still reads)
+#   profile <x> <y> [L|R]                       also on the PROFILE view, with an L / R tag (shown on both views)
+#   twin <Name> [same]                          Shift moves the twin too: mirrored, or "same" = the same way (eyes)
+#   x|y|z pos|rot <x> <y> <z> [bone <bone>]     bone offset at a full drag: x = right, y = up (front view),
+#                                               z = forward (profile view, drag left). "bone" = another bone than the point's
+#   x+|x-|y+|y-|z+|z- pattern <part> <key> <w>  a blend shape ADDED by one drag direction (weight at a full drag);
+#   x+|x-|y+|y-|z+|z- shape <part> <mesh> <name> <w>   these add on top and never reset the rest of the part
+#   ... pattern <part> <key> <w> only <mesh>    the key on that one mesh only (tongue: not the lips / teeth)
+#   color <name or RRGGBB> / shape oval         how the point is drawn (blue pink orange green purple grey)
+#   reach <x> <y> <z>                           how far the dot travels for a full drag (1 = usual, 2 = twice)
+#   the shipped points have no x / y / z lines: how far they move is set in face_limits.csv only
+#                                       Bone axes are the head's: +x = her right, +y = up, +z = forward. Dragging right on
+#                                       the front view is toward HER LEFT, so x lines of both twins use the same sign.
 #
 # <part> pattern <key> <weight>         part = brows / eyes / mouth. The key is applied to every face mesh of that part
 #                                       that has it: eyes = head eyes + lashes + tears, brows = brows mesh,
@@ -231,84 +243,146 @@ mouth bone *_J_Mouth_L pos 0.0025 0 0
 mouth bone *_J_Mouth_R pos -0.0025 0 0
 
 # ================================================================ drag points (both sexes)
+# The front view (right side of the picture) has every point; the profile view (left side of the picture)
+# moves lips, mouth corners, cheeks, mouth, chin, jaw and tongue forward / back.
+# The dots are placed on the sketch ("front" / "profile" in its pixels, 1255 x 1043). HOW FAR each point moves is
+# set only in face_limits.csv (a sheet for Excel; your copy: UserData\HSPE\Face\face_limits.csv), so the two files can't
+# disagree. A point here may still have x / y / z / x+ ... lines (see the top of this file): they are used only when no
+# sheet lists the point (e.g. a point you add yourself).
+# Faces saved by HSPE 2.18 and older keep the moves 2.18 gave its points (built into HSPE, not read from here).
 
 [point BrowL]
+front 1017 161
+color blue
 bone *_J_Mayu_L
-at 0.66 0.30
 twin BrowR
-x rot 0 0 -10
-y pos 0 0.004 0
 
 [point BrowR]
+front 682 161
+color blue
 bone *_J_Mayu_R
-at 0.34 0.30
 twin BrowL
-x rot 0 0 -10
-y pos 0 0.004 0
 
+# upper lids
 [point LidL]
+front 1029 263
+color blue
 bone *_J_Eye02_L
-at 0.64 0.40
 twin LidR
-y rot -15 0 0
 
 [point LidR]
+front 670 263
+color blue
 bone *_J_Eye02_R
-at 0.36 0.40
 twin LidL
-y rot -15 0 0
 
-[point CornerL]
-bone *_J_Mouth_L
-at 0.60 0.72
-twin CornerR
-x pos -0.004 0 0
-y pos 0 0.004 0
+# eye direction: adds to Studio's eye look (which turns the bone above, *_J_look). Shift = both eyes the same way
+[point EyeL]
+front 1035 344
+color green
+bone *_J_eye_rs_L
+twin EyeR same
 
-[point CornerR]
-bone *_J_Mouth_R
-at 0.40 0.72
-twin CornerL
-x pos 0.004 0 0
-y pos 0 0.004 0
+[point EyeR]
+front 664 344
+color green
+bone *_J_eye_rs_R
+twin EyeL same
 
-[point LipUp]
-bone *_J_Mouthup
-at 0.50 0.69
-y pos 0 0.003 0
+# lower lids (*_J_Eye04: Eye01 = inner corner, Eye02 = upper lid, Eye03 = outer corner)
+[point LidLowL]
+front 1035 424
+color blue
+bone *_J_Eye04_L
+twin LidLowR
 
-[point LipLow]
-bone *_J_MouthLow
-at 0.50 0.76
-y pos 0 0.004 0
+[point LidLowR]
+front 664 424
+color blue
+bone *_J_Eye04_R
+twin LidLowL
 
-[point Jaw]
-bone *_J_ChinLow
-at 0.50 0.88
-y pos 0 0.008 0
-
-[point MouthShift]
-bone *_J_MouthMove
-at 0.50 0.80
-x pos -0.006 0 0
-y pos 0 0.004 0
-
+# upper cheeks: dragging outward also puffs the cheeks (the game's puff shape, both sides)
 [point CheekL]
+front 1162 532
+profile 315 396 L
+color blue
 bone *_J_CheekUp_L
-at 0.72 0.56
 twin CheekR
-y pos 0 0.003 0
-x+ pattern mouth k39_fukure 100
 
 [point CheekR]
+front 545 535
+profile 314 536 R
+color blue
 bone *_J_CheekUp_R
-at 0.28 0.56
 twin CheekL
-y pos 0 0.003 0
-x- pattern mouth k39_fukure 100
 
+[point CheekLowL]
+front 1117 785
+profile 383 716 L
+color blue
+bone *_J_CheekLow_L
+twin CheekLowR
+
+[point CheekLowR]
+front 592 780
+profile 382 854 R
+color blue
+bone *_J_CheekLow_R
+twin CheekLowL
+
+[point LipUp]
+front 850 631
+profile 22 641
+color pink
+bone *_J_Mouthup
+
+[point CornerL]
+front 962 706
+profile 229 673 L
+color pink
+bone *_J_Mouth_L
+twin CornerR
+
+[point CornerR]
+front 739 709
+profile 229 805 R
+color pink
+bone *_J_Mouth_R
+twin CornerL
+
+# tongue: blend shapes only (no head has tongue bones). Female: out (a), to her right (d) / left (e); male: out.
+# its shapes (corner table, tongue mesh only - the lips and teeth stay put) are in face_limits.csv
 [point Tongue]
-at 0.50 0.84
-y- pattern mouth k44_sitadasi_a 100
-x+ pattern mouth k55_name_a 100
-x- pattern mouth k56_name_b 100
+front 850 702
+profile 212 738
+reach 1.5 1.5 2
+color purple
+shape oval
+
+[point LipLow]
+front 850 770
+profile 38 814
+color pink
+bone *_J_MouthLow
+
+# whole mouth: sideways / up-down moves the lips and corners (*_J_MouthMove); in the profile view the whole mouth area
+# goes forward / back (*_J_MouthBase_tr)
+[point MouthShift]
+front 851 840
+profile 134 720
+color pink
+bone *_J_MouthMove
+
+# lower jaw (*_J_ChinLow) and the whole chin (*_J_Chin_rs)
+[point Jaw]
+front 850 919
+profile 276 1020
+color orange
+bone *_J_ChinLow
+
+[point Chin]
+front 850 1009
+profile 79 965
+color orange
+bone *_J_Chin_rs
